@@ -1,0 +1,930 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>(SGD)² · Step 1 手算讲义：stress、梯度与一步 GD</title>
+
+<!-- 公式渲染：MathJax 3 -->
+<script>
+window.MathJax = {
+  tex: {
+    inlineMath: [['$', '$'], ['\\(', '\\)']],
+    displayMath: [['$$', '$$'], ['\\[', '\\]']],
+    tags: 'none'
+  },
+  svg: { fontCache: 'global' }
+};
+</script>
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+
+<style>
+  :root {
+    --bg: #f5f7fb;
+    --card: #ffffff;
+    --text: #1f2430;
+    --muted: #5b6472;
+    --accent: #2f6fed;
+    --accent-2: #0f9d8a;
+    --warn: #b7791f;
+    --line: #e4e8f0;
+    --soft: #eef3ff;
+    --soft-2: #eafaf7;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC",
+                 "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC",
+                 sans-serif;
+    line-height: 1.8;
+    font-size: 16px;
+  }
+
+  .page {
+    max-width: 1060px;
+    margin: 0 auto;
+    padding: 42px 28px 90px;
+  }
+
+  header.hero {
+    background: linear-gradient(135deg, #1f3c88 0%, #2f6fed 55%, #0f9d8a 100%);
+    color: #fff;
+    border-radius: 18px;
+    padding: 34px 38px;
+    box-shadow: 0 12px 30px rgba(47, 111, 237, 0.18);
+  }
+
+  header.hero h1 {
+    margin: 0 0 10px;
+    font-size: 30px;
+    line-height: 1.35;
+    letter-spacing: 0.2px;
+  }
+
+  header.hero p {
+    margin: 6px 0 0;
+    color: rgba(255, 255, 255, 0.88);
+    font-size: 15px;
+  }
+
+  .meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 18px;
+  }
+
+  .meta span {
+    background: rgba(255, 255, 255, 0.14);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    border-radius: 999px;
+    padding: 5px 12px;
+    font-size: 13px;
+  }
+
+  .toc {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 18px 24px;
+    margin: 24px 0 8px;
+  }
+
+  .toc strong {
+    color: var(--muted);
+    font-size: 13px;
+    letter-spacing: 1px;
+  }
+
+  .toc ol {
+    margin: 8px 0 0;
+    padding-left: 22px;
+    columns: 2;
+    column-gap: 36px;
+  }
+
+  .toc li { margin: 5px 0; }
+  .toc a { color: var(--accent); text-decoration: none; }
+  .toc a:hover { text-decoration: underline; }
+
+  section.card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 24px 28px;
+    margin: 20px 0;
+    box-shadow: 0 2px 12px rgba(25, 40, 80, 0.045);
+  }
+
+  h2 {
+    margin: 0 0 14px;
+    font-size: 22px;
+    line-height: 1.45;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--line);
+  }
+
+  h2 .num {
+    display: inline-block;
+    min-width: 30px;
+    height: 30px;
+    line-height: 30px;
+    text-align: center;
+    border-radius: 9px;
+    background: var(--soft);
+    color: var(--accent);
+    font-size: 15px;
+    margin-right: 10px;
+    vertical-align: 2px;
+  }
+
+  h3 {
+    margin: 24px 0 10px;
+    font-size: 17px;
+    color: #24304a;
+  }
+
+  p { margin: 10px 0; }
+  .muted { color: var(--muted); }
+  .small { font-size: 14px; }
+
+  .eq {
+    background: #fbfcff;
+    border: 1px solid #e8edf8;
+    border-left: 4px solid var(--accent);
+    border-radius: 8px;
+    padding: 10px 16px;
+    margin: 14px 0;
+    overflow-x: auto;
+  }
+
+  .eq.green {
+    background: #f8fdfb;
+    border-color: #dff3ee;
+    border-left-color: var(--accent-2);
+  }
+
+  .note {
+    background: #fffaf0;
+    border: 1px solid #f3e2bf;
+    border-left: 4px solid var(--warn);
+    border-radius: 8px;
+    padding: 12px 16px;
+    margin: 14px 0;
+  }
+
+  .note strong { color: var(--warn); }
+
+  .good {
+    background: var(--soft-2);
+    border: 1px solid #cdeee6;
+    border-left: 4px solid var(--accent-2);
+    border-radius: 8px;
+    padding: 12px 16px;
+    margin: 14px 0;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 16px 0;
+    font-size: 14.5px;
+    background: #fff;
+  }
+
+  th, td {
+    border: 1px solid var(--line);
+    padding: 9px 11px;
+    text-align: center;
+  }
+
+  th {
+    background: #f2f5fc;
+    color: #2c3850;
+    font-weight: 600;
+  }
+
+  tr:nth-child(even) td { background: #fbfcff; }
+
+  td.left { text-align: left; }
+
+  code {
+    font-family: "SFMono-Regular", Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    background: #f1f4fa;
+    border: 1px solid #e4e9f3;
+    border-radius: 5px;
+    padding: 1px 5px;
+    font-size: 0.92em;
+  }
+
+  pre {
+    background: #1e2430;
+    color: #e8edf7;
+    border-radius: 10px;
+    padding: 16px 18px;
+    overflow-x: auto;
+    font-size: 13.5px;
+    line-height: 1.65;
+  }
+
+  pre code {
+    background: transparent;
+    border: 0;
+    color: inherit;
+    padding: 0;
+    font-size: inherit;
+  }
+
+  .figure {
+    background: #fbfcff;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: 12px 10px 6px;
+    margin: 18px 0;
+  }
+
+  .figure figcaption {
+    text-align: center;
+    color: var(--muted);
+    font-size: 13.5px;
+    padding: 6px 0 8px;
+  }
+
+  .steps {
+    counter-reset: step;
+    margin: 10px 0;
+  }
+
+  .step {
+    position: relative;
+    padding-left: 46px;
+    margin: 16px 0;
+  }
+
+  .step::before {
+    counter-increment: step;
+    content: counter(step);
+    position: absolute;
+    left: 0;
+    top: 1px;
+    width: 28px;
+    height: 28px;
+    line-height: 28px;
+    border-radius: 50%;
+    background: var(--accent);
+    color: #fff;
+    text-align: center;
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  .kbd {
+    display: inline-block;
+    padding: 2px 7px;
+    border: 1px solid #cfd6e4;
+    border-bottom-width: 2px;
+    border-radius: 5px;
+    background: #fff;
+    font-size: 12.5px;
+    color: #44506a;
+  }
+
+  footer {
+    margin-top: 30px;
+    color: var(--muted);
+    font-size: 13.5px;
+    text-align: center;
+  }
+
+  a { color: var(--accent); }
+
+  @media print {
+    body { background: #fff; }
+    header.hero { box-shadow: none; }
+    section.card { box-shadow: none; break-inside: avoid; }
+    .toc { break-inside: avoid; }
+  }
+
+  @media (max-width: 720px) {
+    .page { padding: 22px 14px 60px; }
+    header.hero { padding: 24px 22px; }
+    header.hero h1 { font-size: 23px; }
+    section.card { padding: 18px 16px; }
+    .toc ol { columns: 1; }
+  }
+</style>
+</head>
+
+<body>
+<div class="page">
+
+<header class="hero">
+  <h1>(SGD)² · Step 1 手算讲义<br>stress、梯度与一步梯度下降</h1>
+  <p>用 A–B–C 三个点、一维坐标 $x=(0,2,5)$，把论文 §4.1 的 stress 和 §5.1 的梯度推导完整算一遍。</p>
+  <div class="meta">
+    <span>对应代码：lab/step01_stress_gd.py</span>
+    <span>对应讲义：§1.2 / §3.3 / §5.1 / 例 A</span>
+    <span>公式：LaTeX + MathJax</span>
+  </div>
+</header>
+
+<nav class="toc">
+  <strong>目录</strong>
+  <ol>
+    <li><a href="#setup">问题设定与 D、W</a></li>
+    <li><a href="#formula">stress 的公式</a></li>
+    <li><a href="#loss">三个点对的 loss</a></li>
+    <li><a href="#grad-formula">梯度的链式法则</a></li>
+    <li><a href="#grad-pairs">逐对计算梯度</a></li>
+    <li><a href="#grad-sum">汇总梯度</a></li>
+    <li><a href="#gd-step">一步梯度下降</a></li>
+    <li><a href="#new-loss">新 loss 验证</a></li>
+    <li><a href="#pitfalls">四个易错点</a></li>
+    <li><a href="#code">与代码的对应</a></li>
+  </ol>
+</nav>
+
+<!-- ============================================================ -->
+<section class="card" id="setup">
+  <h2><span class="num">1</span>问题设定与 D、W</h2>
+
+  <p>图是一条路径：</p>
+
+  <div class="eq">
+    $$\text{A} \;-\; \text{B} \;-\; \text{C}$$
+  </div>
+
+  <p>一维坐标（只是为了手算简单，二维完全同理）：</p>
+
+  <div class="eq">
+    $$x_A = 0,\qquad x_B = 2,\qquad x_C = 5$$
+  </div>
+
+  <figure class="figure">
+    <svg viewBox="0 0 900 120" width="100%" role="img" aria-label="初始一维坐标示意图">
+      <line x1="80" y1="66" x2="840" y2="66" stroke="#c9d2e3" stroke-width="2"/>
+      <g font-family="-apple-system, PingFang SC, sans-serif" font-size="15">
+        <circle cx="100" cy="66" r="7" fill="#2f6fed"/>
+        <text x="100" y="42" text-anchor="middle" fill="#1f2430">A</text>
+        <text x="100" y="94" text-anchor="middle" fill="#5b6472">0</text>
+
+        <circle cx="388" cy="66" r="7" fill="#2f6fed"/>
+        <text x="388" y="42" text-anchor="middle" fill="#1f2430">B</text>
+        <text x="388" y="94" text-anchor="middle" fill="#5b6472">2</text>
+
+        <circle cx="820" cy="66" r="7" fill="#2f6fed"/>
+        <text x="820" y="42" text-anchor="middle" fill="#1f2430">C</text>
+        <text x="820" y="94" text-anchor="middle" fill="#5b6472">5</text>
+
+        <text x="244" y="58" text-anchor="middle" fill="#2f6fed" font-size="13">2</text>
+        <text x="604" y="58" text-anchor="middle" fill="#2f6fed" font-size="13">3</text>
+      </g>
+    </svg>
+    <figcaption>初始坐标 $x=(0,2,5)$；画面距离分别是 2、3、5。</figcaption>
+  </figure>
+
+  <h3>1.1 图距离矩阵 $D$</h3>
+
+  <p>$D_{ij}$ 是节点 $i$ 到节点 $j$ 的<strong>最短路径边数</strong>，由 BFS 得到，与坐标无关。</p>
+
+  <div class="eq">
+    $$
+    D=
+    \begin{pmatrix}
+    0 & 1 & 2\\
+    1 & 0 & 1\\
+    2 & 1 & 0
+    \end{pmatrix}
+    $$
+  </div>
+
+  <p>例如 $A\to C$ 要走 $A\to B\to C$ 两条边，所以 $D_{AC}=2$。</p>
+
+  <h3>1.2 权重矩阵 $W$</h3>
+
+  <p>论文取 $w_{ij}=d_{ij}^{-2}$。代码里是<strong>逐元素</strong>运算，不是矩阵乘法，也不是矩阵求逆：</p>
+
+  <div class="eq">
+    $$
+    W_{ij}=\frac{1}{D_{ij}^{2}+10^{-6}},\qquad W_{ii}=0
+    $$
+  </div>
+
+  <div class="eq">
+    $$
+    W=
+    \begin{pmatrix}
+    0 & 1 & \frac14\\[4pt]
+    1 & 0 & 1\\[4pt]
+    \frac14 & 1 & 0
+    \end{pmatrix}
+    $$
+  </div>
+
+  <div class="note">
+    <strong>注意：</strong>$D^2$ 表示每个元素自己平方，不是 $D\cdot D$；$1/(\cdot)$ 表示每个元素取倒数，不是 $W=D^{-1}$。
+    加上 $10^{-6}$ 只是为了避免对角线出现 $1/0$；我们随后把对角线清零，因为只对 $i&lt;j$ 的点对求和。
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section class="card" id="formula">
+  <h2><span class="num">2</span>stress 的公式</h2>
+
+  <p>论文 §4.1 的 stress：</p>
+
+  <div class="eq">
+    $$
+    \mathcal{L}_{\mathrm{ST}}(X)
+    =\sum_{i&lt;j} w_{ij}\,\bigl(r_{ij}-d_{ij}\bigr)^2
+    $$
+  </div>
+
+  <p>其中画面距离 $r_{ij}$ 是坐标的欧氏距离；在一维里就是绝对值：</p>
+
+  <div class="eq">
+    $$
+    r_{ij}=\lVert X_i-X_j\rVert
+    \quad\Longrightarrow\quad
+    r_{ij}=\lvert x_i-x_j\rvert
+    $$
+  </div>
+
+  <p>本文手算采用<strong>求和形式</strong>，与代码里的 <code>reduce="sum"</code> 对应。若用平均形式，整条 loss 和梯度都会除以点对总数 $N=3$。</p>
+</section>
+
+<!-- ============================================================ -->
+<section class="card" id="loss">
+  <h2><span class="num">3</span>三个点对的 loss</h2>
+
+  <table>
+    <thead>
+      <tr>
+        <th>点对</th>
+        <th>$d_{ij}$</th>
+        <th>$w_{ij}=1/d_{ij}^2$</th>
+        <th>$r_{ij}$</th>
+        <th>$r_{ij}-d_{ij}$</th>
+        <th>$\ell_{ij}=w_{ij}(r_{ij}-d_{ij})^2$</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>AB</td><td>1</td><td>1</td><td>2</td><td>1</td><td>1</td>
+      </tr>
+      <tr>
+        <td>AC</td><td>2</td><td>$1/4=0.25$</td><td>5</td><td>3</td><td>2.25</td>
+      </tr>
+      <tr>
+        <td>BC</td><td>1</td><td>1</td><td>3</td><td>2</td><td>4</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h3>AB 对</h3>
+  <div class="eq">
+    $$
+    r_{AB}=\lvert 0-2\rvert=2,\qquad
+    \ell_{AB}=1\cdot(2-1)^2=1
+    $$
+  </div>
+
+  <h3>AC 对</h3>
+  <div class="eq">
+    $$
+    r_{AC}=\lvert 0-5\rvert=5,\qquad
+    \ell_{AC}=\frac14\cdot(5-2)^2
+    =\frac14\cdot 9
+    =2.25
+    $$
+  </div>
+
+  <p class="muted small">2.25 的来历：画面距离 5，图距离 2，差 3；平方得 9；再乘权重 $1/4$。</p>
+
+  <h3>BC 对</h3>
+  <div class="eq">
+    $$
+    r_{BC}=\lvert 2-5\rvert=3,\qquad
+    \ell_{BC}=1\cdot(3-1)^2=2^2=4
+    $$
+  </div>
+
+  <div class="eq green">
+    $$
+    \mathcal{L}
+    =\ell_{AB}+\ell_{AC}+\ell_{BC}
+    =1+2.25+4
+    =7.25
+    $$
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section class="card" id="grad-formula">
+  <h2><span class="num">4</span>梯度的链式法则</h2>
+
+  <p>对单个点对：</p>
+
+  <div class="eq">
+    $$
+    \ell=w\,(r-d)^2,\qquad r=\lvert x_i-x_j\rvert
+    $$
+  </div>
+
+  <p>先对 $r$ 求导：</p>
+
+  <div class="eq">
+    $$
+    \frac{\partial \ell}{\partial r}=2w(r-d)
+    $$
+  </div>
+
+  <p>再对坐标求导。一维中：</p>
+
+  <div class="eq">
+    $$
+    \frac{\partial r}{\partial x_i}
+    =\frac{x_i-x_j}{r}
+    $$
+  </div>
+
+  <p>链式法则合起来：</p>
+
+  <div class="eq green">
+    $$
+    \frac{\partial \ell}{\partial x_i}
+    =2w(r-d)\cdot\frac{x_i-x_j}{r}
+    $$
+  </div>
+
+  <p>另一个端点对称：</p>
+
+  <div class="eq">
+    $$
+    \frac{\partial \ell}{\partial x_j}
+    =-\,\frac{\partial \ell}{\partial x_i}
+    $$
+  </div>
+
+  <p class="muted small">直观理解：当 $x_i&lt;x_j$ 时，$(x_i-x_j)/r=-1$，所以 $x_i$ 的梯度是负的；沿负梯度走，$x_i$ 会向右靠近 $x_j$。</p>
+</section>
+
+<!-- ============================================================ -->
+<section class="card" id="grad-pairs">
+  <h2><span class="num">5</span>逐对计算梯度</h2>
+
+  <h3>AB 对：$d=1,\ w=1,\ r=2,\ r-d=1$</h3>
+
+  <div class="eq">
+    $$
+    \frac{\partial \ell_{AB}}{\partial x_A}
+    =2\cdot 1\cdot 1\cdot\frac{0-2}{2}
+    =2\cdot(-1)
+    =-2
+    $$
+  </div>
+
+  <div class="eq">
+    $$
+    \frac{\partial \ell_{AB}}{\partial x_B}
+    =2\cdot 1\cdot 1\cdot\frac{2-0}{2}
+    =+2
+    $$
+  </div>
+
+  <p>AB 对三个坐标的贡献：$(-2,\ +2,\ 0)$。</p>
+
+  <h3>AC 对：$d=2,\ w=0.25,\ r=5,\ r-d=3$</h3>
+
+  <div class="eq">
+    $$
+    \frac{\partial \ell_{AC}}{\partial x_A}
+    =2\cdot 0.25\cdot 3\cdot\frac{0-5}{5}
+    =1.5\cdot(-1)
+    =-1.5
+    $$
+  </div>
+
+  <div class="eq">
+    $$
+    \frac{\partial \ell_{AC}}{\partial x_C}
+    =2\cdot 0.25\cdot 3\cdot\frac{5-0}{5}
+    =1.5\cdot(+1)
+    =+1.5
+    $$
+  </div>
+
+  <p>AC 对三个坐标的贡献：$(-1.5,\ 0,\ +1.5)$。</p>
+
+  <h3>BC 对：$d=1,\ w=1,\ r=3,\ r-d=2$</h3>
+
+  <div class="eq">
+    $$
+    \frac{\partial \ell_{BC}}{\partial x_B}
+    =2\cdot 1\cdot 2\cdot\frac{2-5}{3}
+    =4\cdot(-1)
+    =-4
+    $$
+  </div>
+
+  <div class="eq">
+    $$
+    \frac{\partial \ell_{BC}}{\partial x_C}
+    =2\cdot 1\cdot 2\cdot\frac{5-2}{3}
+    =4\cdot(+1)
+    =+4
+    $$
+  </div>
+
+  <p>BC 对三个坐标的贡献：$(0,\ -4,\ +4)$。</p>
+
+  <h3>逐对梯度汇总表</h3>
+
+  <table>
+    <thead>
+      <tr>
+        <th>点对</th>
+        <th>$d$</th>
+        <th>$w$</th>
+        <th>$r$</th>
+        <th>$r-d$</th>
+        <th>loss</th>
+        <th>$\partial/\partial x_A$</th>
+        <th>$\partial/\partial x_B$</th>
+        <th>$\partial/\partial x_C$</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr><td>AB</td><td>1</td><td>1</td><td>2</td><td>1</td><td>1</td><td>-2</td><td>+2</td><td>0</td></tr>
+      <tr><td>AC</td><td>2</td><td>0.25</td><td>5</td><td>3</td><td>2.25</td><td>-1.5</td><td>0</td><td>+1.5</td></tr>
+      <tr><td>BC</td><td>1</td><td>1</td><td>3</td><td>2</td><td>4</td><td>0</td><td>-4</td><td>+4</td></tr>
+      <tr>
+        <td><strong>合计</strong></td><td></td><td></td><td></td><td></td>
+        <td><strong>7.25</strong></td>
+        <td><strong>-3.5</strong></td>
+        <td><strong>-2.0</strong></td>
+        <td><strong>+5.5</strong></td>
+      </tr>
+    </tbody>
+  </table>
+</section>
+
+<!-- ============================================================ -->
+<section class="card" id="grad-sum">
+  <h2><span class="num">6</span>汇总梯度</h2>
+
+  <p>把三对在同一坐标上的贡献相加：</p>
+
+  <div class="eq">
+    $$
+    \begin{aligned}
+    \frac{\partial \mathcal{L}}{\partial x_A}
+    &=-2+(-1.5)+0 &&=-3.5\\[4pt]
+    \frac{\partial \mathcal{L}}{\partial x_B}
+    &=+2+0+(-4) &&=-2.0\\[4pt]
+    \frac{\partial \mathcal{L}}{\partial x_C}
+    &=0+1.5+4 &&=+5.5
+    \end{aligned}
+    $$
+  </div>
+
+  <div class="eq green">
+    $$
+    \nabla \mathcal{L}
+    =\left(-3.5,\ -2.0,\ +5.5\right)
+    $$
+  </div>
+
+  <p>检查平移不变性：</p>
+
+  <div class="eq">
+    $$
+    -3.5+(-2.0)+5.5=0
+    $$
+  </div>
+
+  <p class="muted small">因为 loss 只依赖坐标差，整体平移不改变 loss，所以梯度之和必然为 0。</p>
+</section>
+
+<!-- ============================================================ -->
+<section class="card" id="gd-step">
+  <h2><span class="num">7</span>一步梯度下降</h2>
+
+  <p>更新规则：</p>
+
+  <div class="eq">
+    $$
+    x_i^{\text{new}}=x_i-\eta\,\frac{\partial \mathcal{L}}{\partial x_i},
+    \qquad \eta=0.1
+    $$
+  </div>
+
+  <div class="steps">
+    <div class="step">
+      <p><strong>A 点：</strong></p>
+      <div class="eq">
+        $$
+        x_A^{\text{new}}
+        =0-0.1\times(-3.5)
+        =0+0.35
+        =0.35
+        $$
+      </div>
+    </div>
+
+    <div class="step">
+      <p><strong>B 点：</strong></p>
+      <div class="eq">
+        $$
+        x_B^{\text{new}}
+        =2-0.1\times(-2.0)
+        =2+0.20
+        =2.20
+        $$
+      </div>
+    </div>
+
+    <div class="step">
+      <p><strong>C 点：</strong></p>
+      <div class="eq">
+        $$
+        x_C^{\text{new}}
+        =5-0.1\times(+5.5)
+        =5-0.55
+        =4.45
+        $$
+      </div>
+    </div>
+  </div>
+
+  <div class="eq green">
+    $$
+    (0,\ 2,\ 5)\quad\longrightarrow\quad(0.35,\ 2.20,\ 4.45)
+    $$
+  </div>
+
+  <p><strong>是的，这正是对原来那三个坐标做了一步更新。</strong></p>
+
+  <figure class="figure">
+    <svg viewBox="0 0 900 220" width="100%" role="img" aria-label="更新前后坐标对比">
+      <g font-family="-apple-system, PingFang SC, sans-serif" font-size="15">
+        <text x="20" y="52" fill="#5b6472" font-size="13">更新前</text>
+        <line x1="80" y1="72" x2="840" y2="72" stroke="#c9d2e3" stroke-width="2"/>
+        <circle cx="100" cy="72" r="7" fill="#2f6fed"/>
+        <text x="100" y="48" text-anchor="middle" fill="#1f2430">A</text>
+        <text x="100" y="100" text-anchor="middle" fill="#5b6472">0</text>
+
+        <circle cx="388" cy="72" r="7" fill="#2f6fed"/>
+        <text x="388" y="48" text-anchor="middle" fill="#1f2430">B</text>
+        <text x="388" y="100" text-anchor="middle" fill="#5b6472">2</text>
+
+        <circle cx="820" cy="72" r="7" fill="#2f6fed"/>
+        <text x="820" y="48" text-anchor="middle" fill="#1f2430">C</text>
+        <text x="820" y="100" text-anchor="middle" fill="#5b6472">5</text>
+
+        <text x="20" y="157" fill="#5b6472" font-size="13">更新后</text>
+        <line x1="80" y1="177" x2="840" y2="177" stroke="#c9d2e3" stroke-width="2"/>
+        <circle cx="150.4" cy="177" r="7" fill="#0f9d8a"/>
+        <text x="150.4" y="153" text-anchor="middle" fill="#1f2430">A</text>
+        <text x="150.4" y="205" text-anchor="middle" fill="#5b6472">0.35</text>
+
+        <circle cx="416.8" cy="177" r="7" fill="#0f9d8a"/>
+        <text x="416.8" y="153" text-anchor="middle" fill="#1f2430">B</text>
+        <text x="416.8" y="205" text-anchor="middle" fill="#5b6472">2.20</text>
+
+        <circle cx="740.8" cy="177" r="7" fill="#0f9d8a"/>
+        <text x="740.8" y="153" text-anchor="middle" fill="#1f2430">C</text>
+        <text x="740.8" y="205" text-anchor="middle" fill="#5b6472">4.45</text>
+      </g>
+    </svg>
+    <figcaption>更新后 A、B 向右，C 向左：三个点整体更靠近目标距离。</figcaption>
+  </figure>
+</section>
+
+<!-- ============================================================ -->
+<section class="card" id="new-loss">
+  <h2><span class="num">8</span>新 loss 验证</h2>
+
+  <p>更新后重新计算画面距离：</p>
+
+  <div class="eq">
+    $$
+    r_{AB}=\lvert 0.35-2.20\rvert=1.85,\quad
+    r_{AC}=\lvert 0.35-4.45\rvert=4.10,\quad
+    r_{BC}=\lvert 2.20-4.45\rvert=2.25
+    $$
+  </div>
+
+  <div class="eq">
+    $$
+    \begin{aligned}
+    \ell_{AB}
+    &=1\cdot(1.85-1)^2
+    =0.85^2
+    =0.7225\\[4pt]
+    \ell_{AC}
+    &=0.25\cdot(4.10-2)^2
+    =0.25\cdot 2.10^2
+    =0.25\cdot 4.41
+    =1.1025\\[4pt]
+    \ell_{BC}
+    &=1\cdot(2.25-1)^2
+    =1.25^2
+    =1.5625
+    \end{aligned}
+    $$
+  </div>
+
+  <div class="eq green">
+    $$
+    \mathcal{L}_{\text{new}}
+    =0.7225+1.1025+1.5625
+    =3.3875
+    $$
+  </div>
+
+  <div class="good">
+    从 $7.25$ 降到 $3.3875$，loss 确实下降了。代码里打印 <code>3.387500</code>，与手算一致。
+  </div>
+</section>
+
+<!-- ============================================================ -->
+<section class="card" id="pitfalls">
+  <h2><span class="num">9</span>四个易错点</h2>
+
+  <h3>9.1 求和还是平均？</h3>
+  <p>本文手算和代码默认使用求和形式：</p>
+  <div class="eq">
+    $$
+    \mathcal{L}=\sum_{i&lt;j}\ell_{ij}
+    $$
+  </div>
+  <p>如果改成平均形式 $\mathcal{L}=\frac1N\sum_{i&lt;j}\ell_{ij}$，梯度会整体除以 $N=3$：</p>
+  <div class="eq">
+    $$
+    \nabla \mathcal{L}_{\text{mean}}
+    =\frac13(-3.5,\ -2.0,\ 5.5)
+    \approx(-1.1667,\ -0.6667,\ +1.8333)
+    $$
+  </div>
+  <p>两种写法的梯度方向相同，只是步长差 3 倍。论文 §4.1 更偏好平均形式，因为它可以直接用 mini-batch 均值做无偏估计。</p>
+
+  <h3>9.2 为什么输出是 7.249995 而不是 7.25？</h3>
+  <p>代码中 $W=1/(D^2+10^{-6})$，所以 $w_{AB}$、$w_{BC}$ 实际是 $0.999999$，总和就少了约 $5\times10^{-6}$。这是数值保护项，不影响理解。</p>
+
+  <h3>9.3 $W$ 不是矩阵求逆</h3>
+  <p>$D^2$ 是逐元素平方，$1/(\cdot)$ 是逐元素倒数。若真做矩阵运算，$D^{-1}$ 或 $D\cdot D$ 会得到完全不同的矩阵。</p>
+
+  <h3>9.4 对角线的处理</h3>
+  <p>本 lab 显式把 $W_{ii}$ 置 0，因为只对 $i&lt;j$ 求和。官方代码保留 $W_{ii}=10^6$，但自距离 $r_{ii}=d_{ii}=0$，对应项 $10^6\cdot 0^2=0$，所以结果不受影响。</p>
+</section>
+
+<!-- ============================================================ -->
+<section class="card" id="code">
+  <h2><span class="num">10</span>与代码的对应</h2>
+
+  <p>Step 1 的核心代码在 <a href="../step01_stress_gd.py">../step01_stress_gd.py</a>：</p>
+
+  <pre><code>x = torch.tensor([0.0, 2.0, 5.0], dtype=torch.float64, requires_grad=True)
+pos = x.view(-1, 1)          # 一维坐标塞进 [3, 1]
+
+L = criteria.stress(
+    pos, gd.D.double(), gd.W.double(),
+    sample=None,             # 所有 i &lt; j 点对
+    reduce="sum",            # 与手算表格逐项对应
+)
+L.backward()                 # autograd 自动算出 (-3.5, -2.0, 5.5)
+
+with torch.no_grad():
+    x -= 0.1 * x.grad        # 一步 GD
+</code></pre>
+
+  <p>图距离与权重的预处理在 <a href="../common/graphs.py">../common/graphs.py</a>：</p>
+
+  <pre><code># 图距离：BFS（无权）
+D = np.full((n, n), np.inf, dtype=np.float32)
+for s in nodes:
+    lengths = nx.single_source_shortest_path_length(G, s)
+    for t, d in lengths.items():
+        D[k2i[s], k2i[t]] = d
+
+# 权重：逐元素平方 + 逐元素倒数
+W = 1.0 / (D ** 2 + 1e-6)
+W.fill_diagonal_(0.0)
+</code></pre>
+
+  <p class="muted small">可以用浏览器直接打开本文件；公式由 MathJax 从 CDN 加载。若处于离线环境，公式会显示为 LaTeX 源码，但正文和表格仍然可读。</p>
+</section>
+
+<footer>
+  (SGD)² 学习代码 · Step 1 手算讲义 · 对应 Ahmed et al., IEEE TVCG 28(6), 2022, §4.1 / §5.1
+</footer>
+
+</div>
+</body>
+</html>
