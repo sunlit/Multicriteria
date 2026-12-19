@@ -21,7 +21,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import graphs, criteria, metrics, viz
 
 
-# 例 A 三个点对的单点梯度（求和形式）
+# 例 A 三个点(0,2,5) 的单点梯度（求和形式）
 PAIR_GRADS = np.array([
     [-2.0, 2.0, 0.0],    # AB
     [-1.5, 0.0, 1.5],    # AC

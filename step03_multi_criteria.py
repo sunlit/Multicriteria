@@ -9,7 +9,8 @@
 - ANR angular resolution：同一节点发出的边要张开
 - AR  aspect ratio：画面别太扁
 
-每个准则单独跑一次，看它把布局改成什么样；再把五项加权加起来跑一次。
+每个准则单独跑一次，看它把布局改成什么样；再将 IL + ANR + VR 三项
+联合优化，最后把五项加权加起来跑一次。
 
 运行：.venv/bin/python lab/step03_multi_criteria.py
 """
@@ -119,12 +120,35 @@ def main():
               f"ANR={q['angular_resolution']:.3f}  VR={q['vertex_resolution']:.3f}")
 
     # ------------------------------------------------------------------
-    # 3.3 五项加权和
+    # 3.3 IL + ANR + VR 三项加权和
+    # ------------------------------------------------------------------
+    geometry_names = ["ideal_edge_length", "angular_resolution", "vertex_resolution"]
+    geometry_weights = {
+        "ideal_edge_length": 1.0,
+        "angular_resolution": 0.5,
+        "vertex_resolution": 0.5,
+    }
+    pos_geometry, hist_geometry = train(gd, geometry_names, geometry_weights,
+                                        iters=800, lr=1.0, seed=0)
+    q_geometry = metrics.evaluate_all(gd, pos_geometry)
+    print("\n[3.3] IL + ANR + VR 三项同时优化（权重 [1, 0.5, 0.5]）：")
+    print("  权重：IL=1.0, ANR=0.5, VR=0.5")
+    print("  " + metrics.format_metrics(q_geometry))
+
+    viz.plot_curves(
+        {name: hist for name, hist in hist_geometry.items()},
+        "step03_il_anr_vr_losses.png", ylabel="各自的 loss（未加权）",
+        title="IL + ANR + VR 三项一起训练时的 loss 曲线",
+        logy=True,
+    )
+
+    # ------------------------------------------------------------------
+    # 3.4 五项加权和
     # ------------------------------------------------------------------
     pos_all, hist_all = train(gd, list(PAPER_WEIGHTS), PAPER_WEIGHTS,
                               iters=800, lr=1.0, seed=0)
     q_all = metrics.evaluate_all(gd, pos_all)
-    print("\n[3.3] 五项同时优化（论文默认权重）：")
+    print("\n[3.4] 五项同时优化（论文默认权重）：")
     print("  " + metrics.format_metrics(q_all))
 
     # 画对比图
@@ -132,6 +156,7 @@ def main():
     images = [(gd, initial, "初始随机布局", None)]
     for name in PAPER_WEIGHTS:
         images.append((gd, runs[name], f"只优化 {name}", None))
+    images.append((gd, pos_geometry, "IL + ANR + VR 三项加权和", None))
     images.append((gd, pos_all, "五项加权和", None))
     path = viz.plot_grid(images, "step03_criteria_grid.png", ncols=4)
     print("\n对比图：", path)

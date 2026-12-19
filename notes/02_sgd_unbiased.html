@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>(SGD)² · Step 2 数学与手算讲义：mini-batch 无偏性、方差与成本</title>
+
+<script>
+window.MathJax = {
+  tex: {
+    inlineMath: [['$', '$'], ['\\(', '\\)']],
+    displayMath: [['$$', '$$'], ['\\[', '\\]']],
+    tags: 'none'
+  },
+  svg: { fontCache: 'global' }
+};
+</script>
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+
+<style>
+  :root {
+    --bg: #f5f7fb;
+    --card: #ffffff;
+    --text: #1f2430;
+    --muted: #5b6472;
+    --accent: #2f6fed;
+    --accent-2: #0f9d8a;
+    --warn: #b7791f;
+    --line: #e4e8f0;
+    --soft: #eef3ff;
+    --soft-2: #eafaf7;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC",
+                 "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+    line-height: 1.8;
+    font-size: 16px;
+  }
+  .page { max-width: 1060px; margin: 0 auto; padding: 42px 28px 90px; }
+  header.hero {
+    background: linear-gradient(135deg, #1f3c88 0%, #2f6fed 55%, #0f9d8a 100%);
+    color: #fff; border-radius: 18px; padding: 34px 38px;
+    box-shadow: 0 12px 30px rgba(47, 111, 237, 0.18);
+  }
+  header.hero h1 { margin: 0 0 10px; font-size: 30px; line-height: 1.35; }
+  header.hero p { margin: 6px 0 0; color: rgba(255,255,255,.88); font-size: 15px; }
+  .meta { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 18px; }
+  .meta span {
+    background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.22);
+    border-radius: 999px; padding: 5px 12px; font-size: 13px;
+  }
+  .toc {
+    background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+    padding: 18px 24px; margin: 24px 0 8px;
+  }
+  .toc strong { color: var(--muted); font-size: 13px; letter-spacing: 1px; }
+  .toc ol { margin: 8px 0 0; padding-left: 22px; columns: 2; column-gap: 36px; }
+  .toc li { margin: 5px 0; }
+  .toc a { color: var(--accent); text-decoration: none; }
+  .toc a:hover { text-decoration: underline; }
+  section.card {
+    background: var(--card); border: 1px solid var(--line); border-radius: 14px;
+    padding: 24px 28px; margin: 20px 0; box-shadow: 0 2px 12px rgba(25,40,80,.045);
+  }
+  h2 {
+    margin: 0 0 14px; font-size: 22px; line-height: 1.45;
+    padding-bottom: 10px; border-bottom: 1px solid var(--line);
+  }
+  h2 .num {
+    display: inline-block; min-width: 30px; height: 30px; line-height: 30px;
+    text-align: center; border-radius: 9px; background: var(--soft);
+    color: var(--accent); font-size: 15px; margin-right: 10px; vertical-align: 2px;
+  }
+  h3 { margin: 24px 0 10px; font-size: 17px; color: #24304a; }
+  p { margin: 10px 0; }
+  .muted { color: var(--muted); }
+  .small { font-size: 14px; }
+  .eq {
+    background: #fbfcff; border: 1px solid #e8edf8; border-left: 4px solid var(--accent);
+    border-radius: 8px; padding: 10px 16px; margin: 14px 0; overflow-x: auto;
+  }
+  .eq.green {
+    background: #f8fdfb; border-color: #dff3ee; border-left-color: var(--accent-2);
+  }
+  .note {
+    background: #fffaf0; border: 1px solid #f3e2bf; border-left: 4px solid var(--warn);
+    border-radius: 8px; padding: 12px 16px; margin: 14px 0;
+  }
+  .note strong { color: var(--warn); }
+  .good {
+    background: var(--soft-2); border: 1px solid #cdeee6; border-left: 4px solid var(--accent-2);
+    border-radius: 8px; padding: 12px 16px; margin: 14px 0;
+  }
+  table { width: 100%; border-collapse: collapse; margin: 16px 0; font-size: 14.5px; background: #fff; }
+  th, td { border: 1px solid var(--line); padding: 9px 11px; text-align: center; }
+  th { background: #f2f5fc; color: #2c3850; font-weight: 600; }
+  tr:nth-child(even) td { background: #fbfcff; }
+  td.left { text-align: left; }
+  code {
+    font-family: "SFMono-Regular", Menlo, Monaco, Consolas, monospace;
+    background: #f1f4fa; border: 1px solid #e4e9f3; border-radius: 5px;
+    padding: 1px 5px; font-size: .92em;
+  }
+  pre {
+    background: #1e2430; color: #e8edf7; border-radius: 10px;
+    padding: 16px 18px; overflow-x: auto; font-size: 13.5px; line-height: 1.65;
+  }
+  pre code { background: transparent; border: 0; color: inherit; padding: 0; font-size: inherit; }
+  .figure {
+    background: #fbfcff; border: 1px solid var(--line); border-radius: 12px;
+    padding: 14px; margin: 18px 0;
+  }
+  .figure img { display: block; width: 100%; height: auto; border-radius: 8px; background: #fff; }
+  .figure figcaption { text-align: center; color: var(--muted); font-size: 13.5px; padding: 10px 0 2px; }
+  .steps { counter-reset: step; margin: 10px 0; }
+  .step { position: relative; padding-left: 46px; margin: 16px 0; }
+  .step::before {
+    counter-increment: step; content: counter(step); position: absolute; left: 0; top: 1px;
+    width: 28px; height: 28px; line-height: 28px; border-radius: 50%;
+    background: var(--accent); color: #fff; text-align: center; font-size: 13px; font-weight: 600;
+  }
+  footer { margin-top: 30px; color: var(--muted); font-size: 13.5px; text-align: center; }
+  a { color: var(--accent); }
+  @media print {
+    body { background: #fff; }
+    header.hero, section.card { box-shadow: none; }
+    section.card, .toc, .figure { break-inside: avoid; }
+  }
+  @media (max-width: 720px) {
+    .page { padding: 22px 14px 60px; }
+    header.hero { padding: 24px 22px; }
+    header.hero h1 { font-size: 23px; }
+    section.card { padding: 18px 16px; }
+    .toc ol { columns: 1; }
+    table { font-size: 12.5px; }
+    th, td { padding: 7px 5px; }
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+<header class="hero">
+  <h1>(SGD)² · Step 2 数学与手算讲义<br>mini-batch 梯度：无偏、方差与计算成本</h1>
+  <p>沿用 Step 1 的三个点对，逐一枚举 $m=1,2,3$，手算梯度估计量的均值和方差，再解释 GD 与 SGD 的成本及学习率耦合。</p>
+  <div class="meta">
+    <span>对应代码：step02_sgd_unbiased.py</span>
+    <span>对应讲义：§3.1 / §5.2 / 例 B / §5.3</span>
+    <span>公式：LaTeX + MathJax</span>
+  </div>
+</header>
+
+<nav class="toc">
+  <strong>目录</strong>
+  <ol>
+    <li><a href="#setup">问题设定与符号</a></li>
+    <li><a href="#m1">手算 $m=1$：均值与方差</a></li>
+    <li><a href="#proof">一般情况的无偏性证明</a></li>
+    <li><a href="#reduction">求和形式与平均形式</a></li>
+    <li><a href="#m2">手算 $m=2$ 与 $m=3$</a></li>
+    <li><a href="#variance">方差公式与有限总体修正</a></li>
+    <li><a href="#montecarlo">蒙特卡洛验证</a></li>
+    <li><a href="#cost">GD vs SGD：成本与曲线</a></li>
+    <li><a href="#lr">学习率与 batch 大小</a></li>
+    <li><a href="#code">代码对应与易错点</a></li>
+  </ol>
+</nav>
+
+<section class="card" id="setup">
+  <h2><span class="num">1</span>问题设定与符号</h2>
+
+  <p>对 $n$ 个节点，所有无序点对构成集合 $\mathcal P$：</p>
+  <div class="eq">
+    $$
+    \mathcal P=\{(i,j):i&lt;j\},\qquad
+    N=|\mathcal P|=\frac{n(n-1)}2
+    $$
+  </div>
+
+  <p>把第 $p$ 个点对的 stress 记为 $\ell_p$，它的坐标梯度记为 $g_p$：</p>
+  <div class="eq">
+    $$
+    \ell_p(X)=w_p(r_p-d_p)^2,\qquad g_p=\nabla_X\ell_p(X)
+    $$
+  </div>
+
+  <p>先使用<strong>求和形式</strong>的全量 loss：</p>
+  <div class="eq green">
+    $$
+    L_{\Sigma}(X)=\sum_{p=1}^{N}\ell_p(X),\qquad
+    G=\nabla L_{\Sigma}(X)=\sum_{p=1}^{N}g_p
+    $$
+  </div>
+
+  <p>从 $N$ 个点对中<strong>不放回</strong>抽取 $m$ 个，组成 mini-batch $S$。求和形式的梯度估计量定义为：</p>
+  <div class="eq green">
+    $$
+    \widehat g_{\Sigma}=\frac{N}{m}\sum_{p\in S}g_p
+    $$
+  </div>
+
+  <p>前面的系数 $N/m$ 很关键：batch 越小，抽到的点对就要代表越多的未抽中点对。</p>
+
+  <h3>沿用 Step 1 的三个点对</h3>
+  <p>三个点对关于 $x=(x_A,x_B,x_C)$ 的梯度为：</p>
+  <table>
+    <thead><tr><th>编号</th><th>点对</th><th>单点对梯度 $g_p$</th></tr></thead>
+    <tbody>
+      <tr><td>$p=1$</td><td>AB</td><td>$(-2,\ 2,\ 0)$</td></tr>
+      <tr><td>$p=2$</td><td>AC</td><td>$(-1.5,\ 0,\ 1.5)$</td></tr>
+      <tr><td>$p=3$</td><td>BC</td><td>$(0,\ -4,\ 4)$</td></tr>
+    </tbody>
+  </table>
+  <div class="eq">
+    $$
+    G=g_1+g_2+g_3=(-3.5,\ -2,\ 5.5)
+    $$
+  </div>
+  <p class="muted small">这些向量是梯度，不是 loss。三个点对的 loss 之和才是 Step 1 的 $7.25$。</p>
+</section>
+
+<section class="card" id="m1">
+  <h2><span class="num">2</span>手算 $m=1$：均值与方差</h2>
+
+  <p>此时 $N=3,\ m=1$，估计量就是 $\widehat g_{\Sigma}=3g_p$。三种抽样等概率，概率均为 $1/3$。</p>
+
+  <table>
+    <thead><tr><th>抽中点对</th><th>概率</th><th>原始 $g_p$</th><th>估计量 $3g_p$</th></tr></thead>
+    <tbody>
+      <tr><td>AB</td><td>$1/3$</td><td>$(-2,2,0)$</td><td>$(-6,\ 6,\ 0)$</td></tr>
+      <tr><td>AC</td><td>$1/3$</td><td>$(-1.5,0,1.5)$</td><td>$(-4.5,\ 0,\ 4.5)$</td></tr>
+      <tr><td>BC</td><td>$1/3$</td><td>$(0,-4,4)$</td><td>$(0,\ -12,\ 12)$</td></tr>
+    </tbody>
+  </table>
+
+  <h3>2.1 期望等于全量梯度</h3>
+  <div class="eq">
+    $$
+    \begin{aligned}
+    \mathbb E[\widehat g_{\Sigma}]
+    &=\frac13(-6,6,0)+\frac13(-4.5,0,4.5)+\frac13(0,-12,12)\\[4pt]
+    &=\frac13(-10.5,-6,16.5)\\[4pt]
+    &=(-3.5,-2,5.5)=G
+    \end{aligned}
+    $$
+  </div>
+
+  <div class="good">
+    单独抽中 AB 时得到 $(-6,6,0)$，显然不等于 $G$。“无偏”指的是<strong>所有随机 batch 的平均</strong>等于 $G$，不是每次抽样都等于 $G$。
+  </div>
+
+  <h3>2.2 手算每个坐标的方差</h3>
+  <p>对随机变量 $Z$，使用 $\operatorname{Var}(Z)=\mathbb E[(Z-\mathbb E[Z])^2]$。</p>
+
+  <div class="steps">
+    <div class="step">
+      <p><strong>$x_A$ 坐标：</strong>三个估计值为 $-6,-4.5,0$，均值为 $-3.5$。</p>
+      <div class="eq">
+        $$
+        \operatorname{Var}(\widehat g_A)
+        =\frac{(-6+3.5)^2+(-4.5+3.5)^2+(0+3.5)^2}{3}
+        =\frac{6.25+1+12.25}{3}=6.5
+        $$
+      </div>
+    </div>
+    <div class="step">
+      <p><strong>$x_B$ 坐标：</strong>三个估计值为 $6,0,-12$，均值为 $-2$。</p>
+      <div class="eq">
+        $$
+        \operatorname{Var}(\widehat g_B)
+        =\frac{(6+2)^2+(0+2)^2+(-12+2)^2}{3}
+        =\frac{64+4+100}{3}=56
+        $$
+      </div>
+    </div>
+    <div class="step">
+      <p><strong>$x_C$ 坐标：</strong>三个估计值为 $0,4.5,12$，均值为 $5.5$。</p>
+      <div class="eq">
+        $$
+        \operatorname{Var}(\widehat g_C)
+        =\frac{(0-5.5)^2+(4.5-5.5)^2+(12-5.5)^2}{3}
+        =\frac{30.25+1+42.25}{3}=24.5
+        $$
+      </div>
+    </div>
+  </div>
+
+  <p>代码把三个坐标的方差再取平均，所以 $m=1$ 的精确理论值是：</p>
+  <div class="eq green">
+    $$
+    \overline{\operatorname{Var}}
+    =\frac{6.5+56+24.5}{3}
+    =29
+    $$
+  </div>
+</section>
+
+<section class="card" id="proof">
+  <h2><span class="num">3</span>一般情况的无偏性证明</h2>
+
+  <p>定义指示变量 $I_p$：如果点对 $p$ 被抽进 batch，则 $I_p=1$，否则为 $0$。于是：</p>
+  <div class="eq">
+    $$
+    \widehat g_{\Sigma}=\frac{N}{m}\sum_{p=1}^{N}I_pg_p
+    $$
+  </div>
+
+  <p>不放回抽取 $m$ 个点对时，每个指定点对被选中的概率都是：</p>
+  <div class="eq">
+    $$
+    \Pr(I_p=1)=\frac{m}{N},\qquad
+    \mathbb E[I_p]=\frac{m}{N}
+    $$
+  </div>
+
+  <p>利用期望的线性性质，不需要假设各个 $I_p$ 相互独立：</p>
+  <div class="eq green">
+    $$
+    \begin{aligned}
+    \mathbb E[\widehat g_{\Sigma}]
+    &=\frac{N}{m}\sum_{p=1}^{N}\mathbb E[I_p]g_p\\
+    &=\frac{N}{m}\sum_{p=1}^{N}\frac{m}{N}g_p\\
+    &=\sum_{p=1}^{N}g_p=G
+    \end{aligned}
+    $$
+  </div>
+
+  <p>也可以从组合数理解：含某个指定点对的 batch 有 $\binom{N-1}{m-1}$ 个，总 batch 有 $\binom{N}{m}$ 个，所以：</p>
+  <div class="eq">
+    $$
+    \Pr(p\in S)=\frac{\binom{N-1}{m-1}}{\binom{N}{m}}=\frac{m}{N}
+    $$
+  </div>
+</section>
+
+<section class="card" id="reduction">
+  <h2><span class="num">4</span>求和形式与平均形式</h2>
+
+  <p>论文和代码常把 loss 写成点对的<strong>平均值</strong>：</p>
+  <div class="eq">
+    $$
+    L_{\mathrm{mean}}=\frac1N\sum_{p=1}^{N}\ell_p,\qquad
+    \nabla L_{\mathrm{mean}}=\frac GN
+    $$
+  </div>
+
+  <p>这时直接使用 mini-batch 均值即可：</p>
+  <div class="eq green">
+    $$
+    \widehat g_{\mathrm{mean}}=\frac1m\sum_{p\in S}g_p,\qquad
+    \mathbb E[\widehat g_{\mathrm{mean}}]=\frac GN
+    $$
+  </div>
+
+  <p>本例的全量平均形式梯度为：</p>
+  <div class="eq">
+    $$
+    \frac G3=\left(-\frac76,\ -\frac23,\ \frac{11}{6}\right)
+    \approx(-1.1667,\ -0.6667,\ 1.8333)
+    $$
+  </div>
+
+  <table>
+    <thead><tr><th>全量 loss 写法</th><th>mini-batch 估计量</th><th>是否需要 $N/m$</th></tr></thead>
+    <tbody>
+      <tr><td>$L_{\Sigma}=\sum_p\ell_p$</td><td>$\frac Nm\sum_{p\in S}g_p$</td><td>需要</td></tr>
+      <tr><td>$L_{\mathrm{mean}}=\frac1N\sum_p\ell_p$</td><td>$\frac1m\sum_{p\in S}g_p$</td><td>不需要</td></tr>
+    </tbody>
+  </table>
+
+  <div class="note">
+    <strong>与代码对应：</strong><code>criteria.stress</code> 默认 <code>reduce="mean"</code>，所以 Step 2 的 2.3 节直接对采样 batch 求均值，就是在估计全量平均 loss 的梯度。若改成 <code>reduce="sum"</code> 却不乘 $N/m$，估计量的期望会变成 $(m/N)G$，不再是全量求和梯度。
+  </div>
+</section>
+
+<section class="card" id="m2">
+  <h2><span class="num">5</span>手算 $m=2$ 与 $m=3$</h2>
+
+  <h3>5.1 $m=2$：枚举三个二点对 batch</h3>
+  <p>此时系数为 $N/m=3/2$。不放回抽样共有 $\binom32=3$ 种 batch：</p>
+
+  <table>
+    <thead><tr><th>batch $S$</th><th>$\sum_{p\in S}g_p$</th><th>$\widehat g_{\Sigma}=\frac32\sum_{p\in S}g_p$</th></tr></thead>
+    <tbody>
+      <tr><td>$\{AB,AC\}$</td><td>$(-3.5,\ 2,\ 1.5)$</td><td>$(-5.25,\ 3,\ 2.25)$</td></tr>
+      <tr><td>$\{AB,BC\}$</td><td>$(-2,\ -2,\ 4)$</td><td>$(-3,\ -3,\ 6)$</td></tr>
+      <tr><td>$\{AC,BC\}$</td><td>$(-1.5,\ -4,\ 5.5)$</td><td>$(-2.25,\ -6,\ 8.25)$</td></tr>
+    </tbody>
+  </table>
+
+  <p>三个估计量取平均：</p>
+  <div class="eq">
+    $$
+    \mathbb E[\widehat g_{\Sigma}]
+    =\frac{(-5.25-3-2.25,\ 3-3-6,\ 2.25+6+8.25)}3
+    =(-3.5,-2,5.5)=G
+    $$
+  </div>
+
+  <p>以 $x_A$ 坐标为例，方差为：</p>
+  <div class="eq">
+    $$
+    \operatorname{Var}(\widehat g_A)
+    =\frac{(-5.25+3.5)^2+(-3+3.5)^2+(-2.25+3.5)^2}{3}
+    =\frac{3.0625+0.25+1.5625}{3}=1.625
+    $$
+  </div>
+
+  <p>同理可得三个坐标的方差及坐标平均：</p>
+  <div class="eq green">
+    $$
+    (1.625,\ 14,\ 6.125),\qquad
+    \overline{\operatorname{Var}}=\frac{1.625+14+6.125}{3}=7.25
+    $$
+  </div>
+
+  <h3>5.2 $m=3$：batch 就是全体</h3>
+  <p>不放回抽满 $N=3$ 个点对，只剩下一种 batch，且 $N/m=1$：</p>
+  <div class="eq">
+    $$
+    \widehat g_{\Sigma}=g_1+g_2+g_3=G,\qquad
+    \operatorname{Var}(\widehat g_{\Sigma})=0
+    $$
+  </div>
+
+  <table>
+    <thead><tr><th>$m$</th><th>batch 数 $\binom3m$</th><th>系数 $3/m$</th><th>精确平均方差</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>3</td><td>3</td><td>29</td></tr>
+      <tr><td>2</td><td>3</td><td>1.5</td><td>7.25</td></tr>
+      <tr><td>3</td><td>1</td><td>1</td><td>0</td></tr>
+    </tbody>
+  </table>
+</section>
+
+<section class="card" id="variance">
+  <h2><span class="num">6</span>方差公式与有限总体修正</h2>
+
+  <p>定义单个点对梯度在第 $k$ 个坐标上的总体均值和总体方差：</p>
+  <div class="eq">
+    $$
+    \bar g_k=\frac1N\sum_{p=1}^{N}g_{p,k},\qquad
+    \sigma_k^2=\frac1N\sum_{p=1}^{N}(g_{p,k}-\bar g_k)^2
+    $$
+  </div>
+
+  <p>对<strong>不放回</strong>简单随机抽样，求和形式估计量的精确方差为：</p>
+  <div class="eq green">
+    $$
+    \operatorname{Var}(\widehat g_{\Sigma,k})
+    =\frac{N^2}{m}\frac{N-m}{N-1}\sigma_k^2
+    $$
+  </div>
+
+  <p>其中 $(N-m)/(N-1)$ 是有限总体修正。它解释了两个重要事实：</p>
+  <ul>
+    <li>$m=N$ 时修正项为 $0$，所以整批梯度没有随机性；</li>
+    <li>小总体里，方差不一定简单地按 $1/m$ 缩小。</li>
+  </ul>
+
+  <p>本例 $N=3$：</p>
+  <table>
+    <thead><tr><th>$m$</th><th>方差系数 $\frac{9}{m}\frac{3-m}{2}$</th><th>与 $m=1$ 相比</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>$9$</td><td>$1$</td></tr>
+      <tr><td>2</td><td>$9/4$</td><td>$1/4$</td></tr>
+      <tr><td>3</td><td>$0$</td><td>$0$</td></tr>
+    </tbody>
+  </table>
+
+  <p>所以这里 $m=2$ 的方差恰好是 $m=1$ 的 $1/4$，即 $29/4=7.25$，而不是 $29/2$。</p>
+
+  <h3>为什么通常仍说 $\operatorname{Var}\propto1/m$？</h3>
+  <p>当 $N$ 很大且 $m\ll N$ 时，$(N-m)/(N-1)\approx1$，于是：</p>
+  <div class="eq">
+    $$
+    \operatorname{Var}(\widehat g_{\Sigma,k})
+    \approx\frac{N^2\sigma_k^2}{m}
+    $$
+  </div>
+  <p>标准差则近似按 $1/\sqrt m$ 下降。平均形式估计量只需把上式再除以 $N^2$：</p>
+  <div class="eq">
+    $$
+    \operatorname{Var}(\widehat g_{\mathrm{mean},k})
+    =\frac1m\frac{N-m}{N-1}\sigma_k^2
+    \approx\frac{\sigma_k^2}{m}
+    $$
+  </div>
+</section>
+
+<section class="card" id="montecarlo">
+  <h2><span class="num">7</span>蒙特卡洛验证</h2>
+
+  <p>代码对每个 $m$ 重复抽样 4000 次，计算经验均值和经验方差。本次运行结果：</p>
+  <table>
+    <thead><tr><th>$m$</th><th>4000 次估计量的均值</th><th>经验平均方差</th><th>精确平均方差</th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td>$(-3.4729,\ -2.0805,\ 5.5534)$</td><td>29.0990</td><td>29</td></tr>
+      <tr><td>2</td><td>$(-3.4768,\ -2.0655,\ 5.5423)$</td><td>7.1643</td><td>7.25</td></tr>
+      <tr><td>3</td><td>$(-3.5,\ -2,\ 5.5)$</td><td>0</td><td>0</td></tr>
+    </tbody>
+  </table>
+
+  <p>$m=1,2$ 的经验值与理论值略有差别，是因为只做了 4000 次随机抽样；$m=3$ 没有随机性，所以每次结果都完全相同。</p>
+
+  <figure class="figure">
+    <img src="../out/step02_variance.png" alt="不同 mini-batch 大小下梯度估计方差">
+    <figcaption>Step 2 输出：$m$ 越大，梯度估计越稳定；$m=N$ 时方差为 0。</figcaption>
+  </figure>
+</section>
+
+<section class="card" id="cost">
+  <h2><span class="num">8</span>GD vs SGD：成本与曲线</h2>
+
+  <p>实验使用 $n=30$ 的环图，全量点对数为：</p>
+  <div class="eq">
+    $$
+    N=\frac{30\times29}{2}=435
+    $$
+  </div>
+
+  <p>全批量 GD 每步处理 435 个点对；SGD 每步只处理 $m=32$ 个：</p>
+  <div class="eq">
+    $$
+    \frac{32}{435}\approx0.0736
+    $$
+  </div>
+  <p>即单步只计算约 $7.4\%$ 的点对，点对计算量约减少到 $1/13.6$。渐近复杂度从每步 $O(n^2)$ 降为 $O(m)$。</p>
+
+  <div class="note">
+    渐近复杂度不等于小图上的实际加速比。本例还有 Python、autograd、优化器等固定开销，所以 400 步累计时间约为 GD 44 ms、SGD 28 ms，并不会严格快 13.6 倍。
+  </div>
+
+  <h3>为什么评估时仍使用全量 stress？</h3>
+  <p>代码每 5 步都用同一个全量指标评估两种布局：</p>
+  <div class="eq">
+    $$
+    L_{\mathrm{eval}}(X_t)=L_{\mathrm{mean}}(X_t;\mathcal P)
+    $$
+  </div>
+  <p>这样比较的是同一个确定指标。若 GD 画全量 loss、SGD 画随机 batch loss，两条曲线的数值尺度和噪声都不同，不能直接比较。</p>
+
+  <table>
+    <thead><tr><th>方法</th><th>每步训练点对</th><th>400 步最终全量 stress</th><th>累计训练时间</th></tr></thead>
+    <tbody>
+      <tr><td>GD</td><td>435</td><td>0.1451</td><td>约 44 ms</td></tr>
+      <tr><td>SGD</td><td>32</td><td>0.1510</td><td>约 28 ms</td></tr>
+    </tbody>
+  </table>
+
+  <figure class="figure">
+    <img src="../out/step02_gd_vs_sgd.png" alt="GD 与 SGD 按迭代次数比较">
+    <figcaption>按迭代次数比较：SGD 曲线更抖，但最终到达相近的 stress 区域。</figcaption>
+  </figure>
+
+  <figure class="figure">
+    <img src="../out/step02_wallclock.png" alt="GD 与 SGD 按真实时间比较">
+    <figcaption>按真实时间比较：每步更便宜意味着同样时间可以执行更多随机更新。</figcaption>
+  </figure>
+
+  <p class="muted small">读终端耗时输出时注意：第 136 行把 400 步累计时间除以 80（评估记录数），因此“每次迭代”的打印值实际相当于每 5 次训练迭代的平均耗时。该打印口径不影响 stress 数值和上述两幅图。</p>
+</section>
+
+<section class="card" id="lr">
+  <h2><span class="num">9</span>学习率与 batch 大小为什么耦合</h2>
+
+  <p>把当前全量梯度写成 $G_t$，随机误差写成 $\varepsilon_t$：</p>
+  <div class="eq">
+    $$
+    \widehat g_t=G_t+\varepsilon_t,\qquad
+    \mathbb E[\varepsilon_t]=0
+    $$
+  </div>
+
+  <p>朴素 SGD 更新为：</p>
+  <div class="eq green">
+    $$
+    X_{t+1}=X_t-\eta\widehat g_t
+    =X_t-\eta G_t-\eta\varepsilon_t
+    $$
+  </div>
+
+  <p>前一项 $-\eta G_t$ 是确定的下降方向，后一项 $-\eta\varepsilon_t$ 是随机扰动。由于梯度噪声标准差近似随 $1/\sqrt m$ 变化，随机更新幅度近似满足：</p>
+  <div class="eq">
+    $$
+    \text{噪声步长尺度}\propto\frac{\eta}{\sqrt m}
+    $$
+  </div>
+
+  <ul>
+    <li>学习率 $\eta$ 越大，噪声被放得越大；</li>
+    <li>batch $m$ 越大，梯度估计越稳定；</li>
+    <li>无偏性只控制误差的均值，不能保证更新稳定，稳定性还取决于方差。</li>
+  </ul>
+
+  <p>作为直观经验，若要保持噪声步长尺度不变，$m$ 增大时通常可以相应增大 $\eta$，反之亦然；$\eta/\sqrt m$ 只是启发式尺度，不是普适调参定理。代码还使用了 momentum，实际动态会更复杂。</p>
+
+  <table>
+    <thead><tr><th>学习率</th><th>$m$</th><th>200 步后的全量 stress</th><th>现象</th></tr></thead>
+    <tbody>
+      <tr><td>0.2</td><td>4</td><td>0.6411</td><td>能优化，但噪声较大</td></tr>
+      <tr><td>0.2</td><td>32</td><td>0.3575</td><td>更稳定</td></tr>
+      <tr><td>1.5</td><td>4</td><td>$1.5296\times10^{14}$</td><td>发散</td></tr>
+      <tr><td>1.5</td><td>32</td><td>0.1429</td><td>本例仍能稳定优化</td></tr>
+    </tbody>
+  </table>
+
+  <div class="good">
+    “大 batch 更好”也不是无限成立：$m$ 越大，单步成本越高，随机性带来的探索也可能减少。实际应同时考虑 $\eta$、$m$、momentum、退火策略和总计算预算。
+  </div>
+</section>
+
+<section class="card" id="code">
+  <h2><span class="num">10</span>代码对应与易错点</h2>
+
+  <h3>10.1 估计量的核心实现</h3>
+  <p>在 <a href="../step02_sgd_unbiased.py">../step02_sgd_unbiased.py</a> 中：</p>
+  <pre><code>idx = rng.choice(N, size=m, replace=False)
+out[t] = (N / m) * PAIR_GRADS[idx].sum(axis=0)</code></pre>
+  <ul>
+    <li><code>replace=False</code>：不放回抽样，所以 $m=N$ 时方差必为 0；</li>
+    <li><code>N / m</code>：求和形式的无偏缩放；</li>
+    <li><code>n_draws=4000</code>：只影响蒙特卡洛近似精度，不改变理论均值和方差。</li>
+  </ul>
+
+  <h3>10.2 实际 stress 默认采用平均形式</h3>
+  <p>在 <a href="../common/criteria.py">../common/criteria.py</a> 中：</p>
+  <pre><code>def stress(pos, D, W, sample=None, reduce="mean"):
+    ...
+    res = W[i, j] * (dist - D[i, j]) ** 2
+    return res.mean() if reduce == "mean" else res.sum()</code></pre>
+
+  <h3>10.3 五个易错点</h3>
+  <ol>
+    <li><strong>无偏不等于每次正确：</strong>单个 batch 的梯度可能与全量梯度差很远。</li>
+    <li><strong>无偏不等于轨迹相同：</strong>参数更新后，下一步的坐标和抽样分布都已改变，GD 与 SGD 不会逐步重合。</li>
+    <li><strong>求和与平均不能混用：</strong>两者全量梯度相差 $N$ 倍，学习率的等效尺度也不同。</li>
+    <li><strong>不放回不是简单 $1/m$：</strong>有限总体修正不能丢，尤其 $m$ 接近 $N$ 时。</li>
+    <li><strong>训练 batch loss 不宜直接比较：</strong>应在相同的全量评估集上比较布局质量。</li>
+  </ol>
+
+  <div class="eq green">
+    $$
+    \boxed{
+    \mathbb E[\widehat g]=\nabla L,\qquad
+    \operatorname{Var}(\widehat g)\ \text{随}\ m\ \text{增大而下降},\qquad
+    \text{单步点对成本从 }O(n^2)\text{ 降为 }O(m)
+    }
+    $$
+  </div>
+</section>
+
+<footer>
+  (SGD)² 学习代码 · Step 2 数学与手算讲义 · 对应 Ahmed et al., IEEE TVCG 28(6), 2022, §5.2 / §5.3
+</footer>
+</div>
+</body>
+</html>

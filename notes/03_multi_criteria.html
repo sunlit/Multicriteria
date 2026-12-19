@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>(SGD)² · Step 3 讲解：多准则加权、手算与联合优化</title>
+<script>
+window.MathJax = {
+  tex: {
+    inlineMath: [['$', '$'], ['\\(', '\\)']],
+    displayMath: [['$$', '$$'], ['\\[', '\\]']],
+    tags: 'none'
+  },
+  svg: { fontCache: 'global' }
+};
+</script>
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+<style>
+  :root {
+    --bg:#f5f7fb; --card:#fff; --text:#1f2430; --muted:#5b6472;
+    --accent:#2f6fed; --accent-2:#0f9d8a; --warn:#b7791f;
+    --line:#e4e8f0; --soft:#eef3ff; --soft-2:#eafaf7;
+  }
+  * { box-sizing:border-box; }
+  body {
+    margin:0; background:var(--bg); color:var(--text); line-height:1.8; font-size:16px;
+    font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans CJK SC",sans-serif;
+  }
+  .page { max-width:1060px; margin:0 auto; padding:42px 28px 90px; }
+  header.hero {
+    background:linear-gradient(135deg,#1f3c88 0%,#2f6fed 55%,#0f9d8a 100%);
+    color:#fff; border-radius:18px; padding:34px 38px; box-shadow:0 12px 30px rgba(47,111,237,.18);
+  }
+  header.hero h1 { margin:0 0 10px; font-size:30px; line-height:1.35; }
+  header.hero p { margin:6px 0 0; color:rgba(255,255,255,.88); font-size:15px; }
+  .meta { display:flex; flex-wrap:wrap; gap:10px; margin-top:18px; }
+  .meta span { background:rgba(255,255,255,.14); border:1px solid rgba(255,255,255,.22); border-radius:999px; padding:5px 12px; font-size:13px; }
+  .toc { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:18px 24px; margin:24px 0 8px; }
+  .toc strong { color:var(--muted); font-size:13px; letter-spacing:1px; }
+  .toc ol { margin:8px 0 0; padding-left:22px; columns:2; column-gap:36px; }
+  .toc li { margin:5px 0; }
+  .toc a { color:var(--accent); text-decoration:none; }
+  section.card { background:var(--card); border:1px solid var(--line); border-radius:14px; padding:24px 28px; margin:20px 0; box-shadow:0 2px 12px rgba(25,40,80,.045); }
+  h2 { margin:0 0 14px; font-size:22px; line-height:1.45; padding-bottom:10px; border-bottom:1px solid var(--line); }
+  h2 .num { display:inline-block; min-width:30px; height:30px; line-height:30px; text-align:center; border-radius:9px; background:var(--soft); color:var(--accent); font-size:15px; margin-right:10px; vertical-align:2px; }
+  h3 { margin:24px 0 10px; font-size:17px; color:#24304a; }
+  p { margin:10px 0; }
+  .muted { color:var(--muted); }
+  .small { font-size:14px; }
+  .eq { background:#fbfcff; border:1px solid #e8edf8; border-left:4px solid var(--accent); border-radius:8px; padding:10px 16px; margin:14px 0; overflow-x:auto; }
+  .eq.green { background:#f8fdfb; border-color:#dff3ee; border-left-color:var(--accent-2); }
+  .note { background:#fffaf0; border:1px solid #f3e2bf; border-left:4px solid var(--warn); border-radius:8px; padding:12px 16px; margin:14px 0; }
+  .note strong { color:var(--warn); }
+  .good { background:var(--soft-2); border:1px solid #cdeee6; border-left:4px solid var(--accent-2); border-radius:8px; padding:12px 16px; margin:14px 0; }
+  table { width:100%; border-collapse:collapse; margin:16px 0; font-size:14.5px; background:#fff; }
+  th,td { border:1px solid var(--line); padding:9px 11px; text-align:center; }
+  th { background:#f2f5fc; color:#2c3850; font-weight:600; }
+  tr:nth-child(even) td { background:#fbfcff; }
+  td.left { text-align:left; }
+  code { font-family:"SFMono-Regular",Menlo,Monaco,Consolas,monospace; background:#f1f4fa; border:1px solid #e4e9f3; border-radius:5px; padding:1px 5px; font-size:.92em; }
+  pre { background:#1e2430; color:#e8edf7; border-radius:10px; padding:16px 18px; overflow-x:auto; font-size:13.5px; line-height:1.65; }
+  pre code { background:transparent; border:0; color:inherit; padding:0; font-size:inherit; }
+  .figure { background:#fbfcff; border:1px solid var(--line); border-radius:12px; padding:14px; margin:18px 0; }
+  .figure img { display:block; width:100%; height:auto; border-radius:8px; background:#fff; }
+  .figure figcaption { text-align:center; color:var(--muted); font-size:13.5px; padding:10px 0 2px; }
+  .figure svg { display:block; width:100%; height:auto; }
+  .steps { counter-reset:step; margin:10px 0; }
+  .step { position:relative; padding-left:46px; margin:16px 0; }
+  .step::before { counter-increment:step; content:counter(step); position:absolute; left:0; top:1px; width:28px; height:28px; line-height:28px; border-radius:50%; background:var(--accent); color:#fff; text-align:center; font-size:13px; font-weight:600; }
+  footer { margin-top:30px; color:var(--muted); font-size:13.5px; text-align:center; }
+  a { color:var(--accent); }
+  @media print { body{background:#fff;} header.hero,section.card{box-shadow:none;} section.card,.toc,.figure{break-inside:avoid;} }
+  @media (max-width:720px) {
+    .page{padding:22px 14px 60px;} header.hero{padding:24px 22px;} header.hero h1{font-size:23px;}
+    section.card{padding:18px 16px;} .toc ol{columns:1;} table{font-size:12.5px;} th,td{padding:7px 5px;}
+  }
+</style>
+</head>
+<body>
+<div class="page">
+
+<header class="hero">
+  <h1>(SGD)² · Step 3 讲解<br>多准则加权、手算与联合优化</h1>
+  <p>理解 ST、IL、VR、ANR、AR 分别在优化什么，为什么简单相加会产生权衡，以及当前 IL + ANR + VR 权重 $[1,0.5,0.5]$ 如何进入梯度更新。</p>
+  <div class="meta">
+    <span>对应代码：step03_multi_criteria.py</span>
+    <span>对应讲义：§3.3 / §4 / §5.2</span>
+    <span>公式：LaTeX + MathJax</span>
+  </div>
+</header>
+
+<nav class="toc">
+  <strong>目录</strong>
+  <ol>
+    <li><a href="#main">本步的主线：加权和</a></li>
+    <li><a href="#criteria">五个准则的公式</a></li>
+    <li><a href="#example">三点例子的手算</a></li>
+    <li><a href="#joint">三项联合 loss 的手算</a></li>
+    <li><a href="#training">采样、反传与参数更新</a></li>
+    <li><a href="#scale">真实网格上的权重量级</a></li>
+    <li><a href="#results">布局结果与准则冲突</a></li>
+    <li><a href="#quality">训练 loss 与质量 Q</a></li>
+    <li><a href="#code">代码结构与易错点</a></li>
+    <li><a href="#summary">总结</a></li>
+  </ol>
+</nav>
+
+<section class="card" id="main">
+  <h2><span class="num">1</span>本步的主线：加权和</h2>
+  <p>布局坐标是 $X\in\mathbb R^{n\times2}$。每个准则给出一个标量 loss，多准则优化的主公式是：</p>
+  <div class="eq green">
+    $$
+    L(X)=\sum_{c\in\mathcal C}w_cL_c(X),\qquad
+    \nabla_XL=\sum_{c\in\mathcal C}w_c\nabla_XL_c
+    $$
+  </div>
+  <p>然后用同一个优化器更新坐标：</p>
+  <div class="eq">
+    $$X_{t+1}=X_t-\eta\nabla_XL(X_t)$$
+  </div>
+  <p>代码实际使用带动量的 SGD，并对梯度做 $[-4,4]$ 裁剪，但“各准则梯度按权重相加”这一点不变。</p>
+  <div class="good">
+    固定权重并不是让每一项都同时达到自己的最小值，而是在相互冲突的目标之间选择一个折中。权重表示优化压力，不是各准则重要性的绝对真理。
+  </div>
+</section>
+
+<section class="card" id="criteria">
+  <h2><span class="num">2</span>五个准则的公式</h2>
+  <p>令 $r_{ij}=\lVert X_i-X_j\rVert_2$ 为画面距离，$d_{ij}$ 为最短路径边数。</p>
+  <table>
+    <thead><tr><th>准则</th><th>本步使用的 loss</th><th>直观目标</th><th>采样单元</th></tr></thead>
+    <tbody>
+      <tr><td>ST</td><td>$\operatorname{mean}[(r_{ij}-d_{ij})^2/d_{ij}^2]$</td><td>画面距离接近图距离</td><td>点对</td></tr>
+      <tr><td>IL</td><td>$\operatorname{mean}_{(i,j)\in E}[(r_{ij}-l_{ij})^2/l_{ij}^2]$</td><td>边长接近目标长度</td><td>边</td></tr>
+      <tr><td>VR</td><td>$\operatorname{mean}\{\operatorname{ReLU}[1-r_{ij}/(r d_{\max})]^2\}$</td><td>避免节点过近</td><td>点对</td></tr>
+      <tr><td>ANR</td><td>$\operatorname{mean}[-\ln(1-q)]$</td><td>相邻边夹角别太小</td><td>同节点边对</td></tr>
+      <tr><td>AR</td><td>$-\ln(\sigma_2/\sigma_1)$</td><td>整体别过扁</td><td>点子集</td></tr>
+    </tbody>
+  </table>
+
+  <h3>ST：stress</h3>
+  <div class="eq">
+    $$L_{ST}=\operatorname{mean}_{i&lt;j}\left[w_{ij}(r_{ij}-d_{ij})^2\right],\qquad w_{ij}=d_{ij}^{-2}$$
+  </div>
+
+  <h3>IL：ideal edge length</h3>
+  <p>本步目标边长 $l_{ij}=1$，所以：</p>
+  <div class="eq">
+    $$L_{IL}=\operatorname{mean}_{(i,j)\in E}(r_{ij}-1)^2$$
+  </div>
+
+  <h3>VR：vertex resolution</h3>
+  <div class="eq">
+    $$
+    r=\frac1{\sqrt n},\qquad t=r d_{\max},\qquad
+    L_{VR}=\operatorname{mean}_{i&lt;j}\left[\operatorname{ReLU}\left(1-\frac{r_{ij}}t\right)^2\right]
+    $$
+  </div>
+  <p>只有点距 $r_{ij}&lt;t$ 时才受罚；$d_{\max}$ 是当前采样点距的最大值，并且在代码中被 <code>detach</code>，仅充当自适应尺度。</p>
+
+  <h3>ANR：angular resolution</h3>
+  <p>对中心节点 $v$ 的两条邻边，实际夹角为 $\theta$，理想夹角为 $\theta^*=2\pi/\deg(v)$：</p>
+  <div class="eq">
+    $$
+    q=\operatorname{ReLU}\left(\frac{\theta^*-\theta}{\theta^*}\right),\qquad
+    L_{ANR}=\operatorname{mean}[-\ln(1-q)]
+    $$
+  </div>
+  <p>当 $\theta\ge\theta^*$ 时 $q=0$，该项 loss 为 0；夹角越接近 0，$q$ 越接近 1，惩罚越大。</p>
+
+  <h3>AR：aspect ratio</h3>
+  <p>对中心化坐标做 SVD，两个奇异值为 $\sigma_1\ge\sigma_2\ge0$：</p>
+  <div class="eq">
+    $$\rho=\frac{\sigma_2}{\sigma_1},\qquad L_{AR}=-\ln\rho$$
+  </div>
+  <p>圆形分布有 $\rho=1$、loss 为 0；分布越扁，$\rho$ 越接近 0，loss 越大。</p>
+</section>
+
+<section class="card" id="example">
+  <h2><span class="num">3</span>三点例子的手算</h2>
+  <p>仍使用路径图 $A-B-C$，但换成便于计算角度的二维坐标：</p>
+  <div class="eq">
+    $$X_A=(-1,0),\qquad X_B=(0,0),\qquad X_C=(0,2)$$
+  </div>
+  <figure class="figure">
+    <svg viewBox="0 0 700 300" role="img" aria-label="三点手算例">
+      <line x1="190" y1="220" x2="390" y2="220" stroke="#9aa4b2" stroke-width="3"/>
+      <line x1="390" y1="220" x2="390" y2="60" stroke="#9aa4b2" stroke-width="3"/>
+      <circle cx="190" cy="220" r="9" fill="#2f6fed"/><circle cx="390" cy="220" r="9" fill="#e5484d"/><circle cx="390" cy="60" r="9" fill="#0f9d8a"/>
+      <g font-family="-apple-system,PingFang SC,sans-serif" font-size="17" fill="#1f2430">
+        <text x="155" y="250">A (-1,0)</text><text x="400" y="245">B (0,0)</text><text x="405" y="60">C (0,2)</text>
+        <text x="280" y="208">长度 1</text><text x="405" y="145">长度 2</text><text x="335" y="195">90°</text>
+      </g>
+    </svg>
+    <figcaption>AB 长度 1，BC 长度 2，AC 长度 $\sqrt5$；B 点处夹角为 $90^\circ$。</figcaption>
+  </figure>
+
+  <h3>3.1 距离、图距离和权重</h3>
+  <table>
+    <thead><tr><th>点对</th><th>$r_{ij}$</th><th>$d_{ij}$</th><th>$w_{ij}=1/d_{ij}^2$</th></tr></thead>
+    <tbody>
+      <tr><td>AB</td><td>1</td><td>1</td><td>1</td></tr>
+      <tr><td>AC</td><td>$\sqrt5$</td><td>2</td><td>$1/4$</td></tr>
+      <tr><td>BC</td><td>2</td><td>1</td><td>1</td></tr>
+    </tbody>
+  </table>
+
+  <h3>3.2 ST：先求和，再取三个点对的平均</h3>
+  <div class="eq">
+    $$
+    \begin{aligned}
+    \ell_{AB}&=(1-1)^2=0\\
+    \ell_{AC}&=\frac14(\sqrt5-2)^2\approx0.0139320\\
+    \ell_{BC}&=(2-1)^2=1
+    \end{aligned}
+    $$
+  </div>
+  <div class="eq green">
+    $$L_{ST}=\frac{0+0.0139320+1}{3}\approx0.3379773$$
+  </div>
+  <p class="muted small">手算使用精确的 $1/d^2$；代码使用 $1/(d^2+10^{-6})$，所以程序输出约为 0.3379770，最后几位略有差异。</p>
+
+  <h3>3.3 IL：只对两条边求平均</h3>
+  <div class="eq green">
+    $$L_{IL}=\frac{(1-1)^2+(2-1)^2}{2}=\frac12=0.5$$
+  </div>
+  <p>以 BC 边为例，$\ell_{BC}=(r_{BC}-1)^2$。其坐标梯度为：</p>
+  <div class="eq">
+    $$
+    \frac{\partial\ell_{BC}}{\partial X_C}
+    =2(r_{BC}-1)\frac{X_C-X_B}{r_{BC}}
+    =2(2-1)\frac{(0,2)}2=(0,1)
+    $$
+  </div>
+  <p>由于 IL 对两条边取平均，该项对总 IL 梯度还要再乘 $1/2$。AB 已达到理想边长，梯度为 0。</p>
+
+  <h3>3.4 ANR：B 点的夹角为 $90^\circ$</h3>
+  <p>B 的度为 2，所以理想夹角 $\theta^*=2\pi/2=\pi=180^\circ$。实际 $\theta=\pi/2$：</p>
+  <div class="eq">
+    $$q=\frac{\pi-\pi/2}{\pi}=\frac12$$
+  </div>
+  <div class="eq green">
+    $$L_{ANR}=-\ln(1-q)=-\ln\frac12=\ln2\approx0.6931472$$
+  </div>
+
+  <h3>3.5 VR：只有过近的 AB 受罚</h3>
+  <p>最大点距为 $d_{\max}=\sqrt5$，理想最小间距为：</p>
+  <div class="eq">
+    $$t=\frac1{\sqrt3}d_{\max}=\sqrt{\frac53}\approx1.2909944$$
+  </div>
+  <p>BC 和 AC 的距离都大于 $t$，ReLU 后为 0；AB 的距离为 1：</p>
+  <div class="eq">
+    $$
+    \ell_{AB}^{VR}=\left(1-\frac1t\right)^2
+    =\left(1-\sqrt{\frac35}\right)^2\approx0.0508067
+    $$
+  </div>
+  <div class="eq green">
+    $$L_{VR}=\frac{0.0508067+0+0}{3}\approx0.0169356$$
+  </div>
+
+  <h3>3.6 AR：用 SVD 计算整体扁度</h3>
+  <p>中心化坐标的散布矩阵为：</p>
+  <div class="eq">
+    $$X_c^TX_c=\begin{pmatrix}2/3&2/3\\2/3&8/3\end{pmatrix},\qquad
+    \lambda_{1,2}=\frac{5\pm\sqrt{13}}3$$
+  </div>
+  <div class="eq green">
+    $$
+    \rho=\sqrt{\frac{\lambda_2}{\lambda_1}}
+    =\sqrt{\frac{5-\sqrt{13}}{5+\sqrt{13}}}\approx0.40255,\qquad
+    L_{AR}=-\ln\rho\approx0.9099542
+    $$
+  </div>
+</section>
+
+<section class="card" id="joint">
+  <h2><span class="num">4</span>三项联合 loss 的手算</h2>
+  <p>当前代码中 IL、ANR、VR 的权重依次为 $[1,0.5,0.5]$：</p>
+  <div class="eq green">
+    $$L_{geo}=1.0L_{IL}+0.5L_{ANR}+0.5L_{VR}$$
+  </div>
+  <p>把上面的手算结果代入：</p>
+  <div class="eq">
+    $$
+    \begin{aligned}
+    L_{geo}
+    &=1.0\times0.5+0.5\times0.6931472+0.5\times0.0169356\\
+    &=0.5+0.3465736+0.0084678\\
+    &\approx0.8550414
+    \end{aligned}
+    $$
+  </div>
+  <p>对应的梯度为：</p>
+  <div class="eq">
+    $$\nabla L_{geo}=\nabla L_{IL}+0.5\nabla L_{ANR}+0.5\nabla L_{VR}$$
+  </div>
+  <p>这三项共享同一份坐标 $X$，因此不是分别训练三次再平均坐标，而是<strong>每一步先把梯度相加，再更新一次坐标</strong>。</p>
+</section>
+
+<section class="card" id="training">
+  <h2><span class="num">5</span>采样、反传与参数更新</h2>
+  <p>实验图是 $6\times4$ 网格：</p>
+  <div class="eq">
+    $$n=24,\qquad |E|=5\times4+6\times3=38,\qquad |\mathcal P|=\frac{24\times23}{2}=276$$
+  </div>
+  <table>
+    <thead><tr><th>准则</th><th>配置采样数</th><th>本图实际采样</th><th>说明</th></tr></thead>
+    <tbody>
+      <tr><td>ST</td><td>32</td><td>32 / 276 个点对</td><td>每步重新抽</td></tr>
+      <tr><td>IL</td><td>32</td><td>32 / 38 条边</td><td>每步重新抽</td></tr>
+      <tr><td>VR</td><td>256</td><td>256 / 276 个点对</td><td>$d_{\max}$ 随样本变化</td></tr>
+      <tr><td>ANR</td><td>128</td><td>88 / 88 个边对</td><td>总数不足 128，实际全用</td></tr>
+      <tr><td>AR</td><td>128</td><td>24 / 24 个点</td><td>点数不足 128，实际全用</td></tr>
+    </tbody>
+  </table>
+
+  <p>每次迭代的顺序：</p>
+  <div class="steps">
+    <div class="step"><p>为每个参与训练的准则重新采样。</p></div>
+    <div class="step"><p>分别计算当前 batch 的 $L_c$，再计算 $\sum_cw_cL_c$。</p></div>
+    <div class="step"><p>只对总 loss 调用一次 <code>backward()</code>，autograd 累加各分支梯度。</p></div>
+    <div class="step"><p>裁剪梯度，然后由同一个带动量 SGD 优化器更新坐标。</p></div>
+  </div>
+  <div class="note">
+    3.1 节打印的是随机初始布局的<strong>全量诊断 loss</strong>；训练时多数准则使用 mini-batch。两者可用于理解量级，但不应期待每次 batch 数值与全量表完全相等。
+  </div>
+</section>
+
+<section class="card" id="scale">
+  <h2><span class="num">6</span>真实网格上的权重量级</h2>
+  <p>同一个随机初始布局的全量诊断结果：</p>
+  <table>
+    <thead><tr><th>准则</th><th>全量 loss</th><th>五项实验权重</th><th>加权贡献</th></tr></thead>
+    <tbody>
+      <tr><td>ST</td><td>16.0888</td><td>1</td><td>16.0888</td></tr>
+      <tr><td>IL</td><td>84.8874</td><td>0.05</td><td>4.2444</td></tr>
+      <tr><td>VR</td><td>0.0343</td><td>1</td><td>0.0343</td></tr>
+      <tr><td>ANR</td><td>1.2869</td><td>1</td><td>1.2869</td></tr>
+      <tr><td>AR</td><td>0.6090</td><td>3</td><td>1.8270</td></tr>
+    </tbody>
+  </table>
+  <p>按显示精度求和，五项初始加权总量级为：</p>
+  <div class="eq">
+    $$16.0888+4.2444+0.0343+1.2869+1.8270\approx23.4814$$
+  </div>
+
+  <h3>当前三项实验为什么会让 IL 很明显地主导？</h3>
+  <p>把同一组初始全量诊断值代入 $[1,0.5,0.5]$：</p>
+  <div class="eq green">
+    $$
+    L_{geo}\approx84.8874+0.5\times1.2869+0.5\times0.0343
+    =85.5480
+    $$
+  </div>
+  <p>IL 的加权 loss 贡献约为 $84.8874/85.5480\approx99.2\%$。这提示 IL 可能在早期训练中占主导地位。</p>
+  <p class="muted small">严格来说，loss 贡献比例不等于梯度范数比例；梯度还取决于各准则对坐标的局部斜率。但这个表能帮助发现明显的量纲差异。</p>
+</section>
+
+<section class="card" id="results">
+  <h2><span class="num">7</span>布局结果与准则冲突</h2>
+  <p>以下数值来自当前代码的一次完整运行。单独优化使用 500 步，联合优化使用 800 步，初始随机种子相同。</p>
+  <table>
+    <thead><tr><th>运行</th><th>ST ↓</th><th>IL ↓</th><th>AR Q ↑</th><th>ANR Q ↑</th><th>VR Q ↑</th></tr></thead>
+    <tbody>
+      <tr><td class="left">只优化 ST</td><td>0.028</td><td>0.0593</td><td>0.993</td><td>0.520</td><td>0.478</td></tr>
+      <tr><td class="left">只优化 IL</td><td>0.458</td><td>0.0000</td><td>1.000</td><td>0.000</td><td>0.000</td></tr>
+      <tr><td class="left">只优化 VR</td><td>23.948</td><td>124.4273</td><td>0.981</td><td>0.014</td><td>0.630</td></tr>
+      <tr><td class="left">只优化 ANR</td><td>26.020</td><td>102.2706</td><td>0.984</td><td>0.135</td><td>0.039</td></tr>
+      <tr><td class="left">只优化 AR</td><td>19.141</td><td>100.1071</td><td>0.994</td><td>0.005</td><td>0.200</td></tr>
+      <tr><td class="left">IL + ANR + VR，$[1,.5,.5]$</td><td>0.3096</td><td>0.0254</td><td>1.000</td><td>0.1468</td><td>0.2601</td></tr>
+      <tr><td class="left">五项加权和</td><td>0.0969</td><td>0.3007</td><td>0.9996</td><td>0.4031</td><td>0.5752</td></tr>
+    </tbody>
+  </table>
+
+  <ul>
+    <li>只优化 IL 可以让边长 loss 接近 0，但并不保证图距离、交叉或邻接关系合理。</li>
+    <li>三项联合把 IL 降到 0.0254，但仍产生 49 个交叉，stress 也高于五项联合。</li>
+    <li>五项联合的 IL 不如三项联合，却得到 0 个交叉、更好的 NP、ANR Q 和 VR Q，体现了折中。</li>
+  </ul>
+
+  <figure class="figure">
+    <img src="../out/step03_criteria_grid.png" alt="Step 3 各准则布局对比">
+    <figcaption>初始布局、五个单准则布局、三项联合布局和五项联合布局。</figcaption>
+  </figure>
+  <figure class="figure">
+    <img src="../out/step03_il_anr_vr_losses.png" alt="三项联合优化 loss 曲线">
+    <figcaption>IL + ANR + VR 的原始、未加权 loss；纵轴为对数尺度。</figcaption>
+  </figure>
+  <figure class="figure">
+    <img src="../out/step03_losses.png" alt="五项联合优化 loss 曲线">
+    <figcaption>五项联合训练的原始 loss。不同曲线量纲不同，不能仅凭纵轴高低判断哪个梯度更大。</figcaption>
+  </figure>
+  <p class="muted small">训练每 20 步记录一次，800 步共有 40 个记录点。当前绘图横轴的 0–39 是记录序号，相邻两点之间相隔 20 次训练迭代。</p>
+</section>
+
+<section class="card" id="quality">
+  <h2><span class="num">8</span>训练 loss 与质量 Q 不是一回事</h2>
+  <p>终端的 <code>format_metrics</code> 用箭头标出了评估指标方向：</p>
+  <table>
+    <thead><tr><th>名称</th><th>训练时优化什么</th><th>评估时打印什么</th></tr></thead>
+    <tbody>
+      <tr><td>ST / IL</td><td>batch 平均 loss，越小越好</td><td>全量同名 loss，越小越好</td></tr>
+      <tr><td>AR</td><td>SVD 比值 $\sigma_2/\sigma_1$ 的 BCE</td><td>旋转外接框的最优宽高比，越大越好</td></tr>
+      <tr><td>ANR</td><td>多个边对的平均 BCE loss</td><td>所有节点中最差的最小夹角比，越大越好</td></tr>
+      <tr><td>VR</td><td>过近点对的平均 ReLU 平方 loss</td><td>最小点距与理想点距之比，越大越好</td></tr>
+    </tbody>
+  </table>
+  <p>在三点手算例中：</p>
+  <div class="eq">
+    $$L_{ANR}=\ln2\approx0.6931,\qquad Q_{ANR}=\frac{90^\circ}{180^\circ}=0.5$$
+  </div>
+  <div class="eq">
+    $$L_{VR}\approx0.0169356,\qquad Q_{VR}=\frac{1}{\sqrt5/\sqrt3}=\sqrt{\frac35}\approx0.7746$$
+  </div>
+  <div class="note">
+    因而不能把 <code>angular_resolution=0.1468↑</code> 直接当作训练时的 ANR loss，也不能把 <code>vertex_resolution=0.2601↑</code> 与 VR loss 曲线逐点对应。
+  </div>
+</section>
+
+<section class="card" id="code">
+  <h2><span class="num">9</span>代码结构与易错点</h2>
+  <p>核心训练循环位于 <a href="../step03_multi_criteria.py">../step03_multi_criteria.py</a>：</p>
+  <pre><code>total = pos.sum() * 0.0
+for name in names:
+    loss = make_loss(gd, pos, name, rng)
+    total = total + weights[name] * loss
+total.backward()
+pos.grad.clamp_(-grad_clamp, grad_clamp)
+opt.step()</code></pre>
+  <p>当前三项权重：</p>
+  <pre><code>geometry_weights = {
+    "ideal_edge_length": 1.0,
+    "angular_resolution": 0.5,
+    "vertex_resolution": 0.5,
+}</code></pre>
+  <p>各准则的具体公式在 <a href="../common/criteria.py">../common/criteria.py</a>，评估 Q 在 <a href="../common/metrics.py">../common/metrics.py</a>。</p>
+  <ol>
+    <li><strong>权重顺序必须对应：</strong>$[1,0.5,0.5]$ 依次对应 IL、ANR、VR。</li>
+    <li><strong>加权 loss 不等于加权 Q：</strong>训练目标与最终评估的方向和定义可能不同。</li>
+    <li><strong>loss 小不等于所有方面都好看：</strong>单准则最优可能严重破坏其他性质。</li>
+    <li><strong>loss 量级不等于梯度量级：</strong>比较主导作用时还要看梯度范数。</li>
+    <li><strong>对数纵轴会隐藏零点：</strong>loss 为 0 时不能在对数轴上正常显示。</li>
+    <li><strong>联合训练不是布局平均：</strong>它平均的是带权梯度压力，而不是最终坐标。</li>
+  </ol>
+</section>
+
+<section class="card" id="summary">
+  <h2><span class="num">10</span>总结</h2>
+  <div class="eq green">
+    $$
+    \boxed{
+    L=\sum_cw_cL_c,\qquad
+    \nabla L=\sum_cw_c\nabla L_c,\qquad
+    X\leftarrow X-\eta\nabla L
+    }
+    $$
+  </div>
+  <p>Step 3 最重要的不是记住五个公式，而是理解：<strong>每个准则只表达一种偏好，加权和把这些偏好放到同一个坐标更新中相互竞争。</strong></p>
+  <p>当前三项实验 $L_{IL}+0.5L_{ANR}+0.5L_{VR}$ 更强调理想边长；五项实验进一步加入 ST 和 AR，因此布局更接近原图结构，但 IL 不再那么低。下一步的权重调度，就是让这种竞争随训练阶段改变。</p>
+</section>
+
+<footer>(SGD)² 学习代码 · Step 3 多准则讲解 · 对应 Ahmed et al., IEEE TVCG 28(6), 2022, §3.3 / §4</footer>
+</div>
+</body>
+</html>
