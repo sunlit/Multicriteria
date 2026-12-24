@@ -24,6 +24,14 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from common import graphs, criteria, metrics, viz
 
 
+# 与模块开头三条路的说明保持一致，供控制台和图例共用
+MODE_LABELS = {
+    "none": "stress only：基线",
+    "soft": "stress + 软方向代理",
+    "mlp": "stress + MLP 传感器",
+}
+
+
 class CrossingDetector(nn.Module):
     """官方 utils/CrossingDetector.py 的缩小版：8 -> 64 -> 64 -> 1。"""
 
@@ -127,17 +135,18 @@ def main():
         results[mode] = (pos_r, log, acc)
         q = metrics.evaluate_all(gd, pos_r)
         extra = f"，MLP 准确率={acc:.3f}" if acc is not None else ""
-        print(f"{mode:<5}: 交叉数={q['crossings']:.0f}  stress={q['stress']:.4f}  "
+        print(f"{MODE_LABELS[mode]}：交叉数={q['crossings']:.0f}  "
+              f"stress={q['stress']:.4f}  "
               f"CAM质量={q['crossing_angle']:.3f}{extra}")
 
     viz.plot_curves(
-        {mode: list(zip(log["iter"], log["crossings"]))
+        {MODE_LABELS[mode]: list(zip(log["iter"], log["crossings"]))
          for mode, (_, log, _) in results.items()},
         "step06_crossings.png", ylabel="精确交叉数（越低越好）",
         title="交叉数随迭代的变化",
     )
     viz.plot_curves(
-        {mode: list(zip(log["iter"], log["stress"]))
+        {MODE_LABELS[mode]: list(zip(log["iter"], log["stress"]))
          for mode, (_, log, _) in results.items()},
         "step06_stress.png", ylabel="stress",
         title="加入交叉项对 stress 的影响",
@@ -146,9 +155,13 @@ def main():
     initial = graphs.init_pos(gd.n, seed=0)
     images = [(gd, initial, "初始随机布局", criteria.crossing_edge_pairs(initial, gd))]
     for mode, (pos_r, _, _) in results.items():
-        images.append((gd, pos_r, mode,
+        images.append((gd, pos_r, MODE_LABELS[mode],
                        criteria.crossing_edge_pairs(pos_r, gd)))
-    print("\n对比图：", viz.plot_grid(images, "step06_layouts.png", ncols=4))
+    print("\n对比图：", viz.plot_grid(
+        images, "step06_layouts.png", ncols=4, figsize=(14.0, 4.2),
+        node_labels=[str(i) for i in range(gd.n)],
+        label_inside=True, node_size=220, label_fontsize=9,
+    ))
 
     viz.section("论文做法的关键细节")
     print("① 传感器是'在线'训练的：不是先用合成数据预训练，而是一边画一边学；")

@@ -22,6 +22,10 @@ STEPS = [
      "Criterion + SGD2 + 采样器 + 退火；网格/树联合优化；全量 O(n²) vs 采样 O(m)"),
     ("step09_compare_official.py", "Step 9", "§3.2 / §9",
      "与官方 criteria.py 逐项数值对拍；跑通官方 GD2；论文→代码→lab 对照表"),
+    ("step10_pqm_sgd2.py", "Step 10", "PQM 论文（指标与代理）+ (SGD)² §3.3",
+     "不可微 Jaccard + Lovász 软 kNN 代理；与 PCA / MDS / Isomap / t-SNE 对比"),
+    ("step11_guardrail_sgd2.py", "Step 11", "PQM 论文（指标与代理）+ (SGD)² §3.3",
+     "true-neighbor recall + neighborhood hit 双 MLP 代理；guardrail 取舍与忠实度审计"),
 ]
 
 
@@ -39,7 +43,7 @@ def main():
     print("\n一次跑完：")
     print("  ../.venv/bin/python lab/run_all.py")
     print("\n" + "=" * 78)
-    print("九个步骤（文件都在 src/lab/，输出图在 src/lab/out/）")
+    print("十一个步骤（文件都在 src/lab/，输出图在 src/lab/out/）")
     print("=" * 78)
     for fn, tag, sec, desc in STEPS:
         print(f"{tag} · {fn}")

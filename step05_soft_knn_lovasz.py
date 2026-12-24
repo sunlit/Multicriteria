@@ -30,6 +30,82 @@ def jaccard_loss(scores, labels):
     return 1.0 - inter / union.clamp_min(1.0)
 
 
+def plot_hand_example_move(d, d2, tau, tau2, scores, scores2):
+    """画例 C 的一维示意：第 3 个距离从 4 挪到 3.5，以及 τ、K̂ 的变化。"""
+    import matplotlib.pyplot as plt
+
+    os.makedirs(viz.OUT_DIR, exist_ok=True)
+    fig, ax = plt.subplots(figsize=(8.4, 3.2))
+
+    # 距离数轴
+    ax.axhline(0, color="#9aa4b2", lw=1.8, zorder=1)
+    ax.set_xlim(0.2, 9.0)
+    ax.set_ylim(-0.78, 0.95)
+    ax.set_xticks([1, 2, 4, 8])
+    ax.set_yticks([])
+    ax.set_xlabel("到查询点的距离 d", fontsize=10)
+    ax.grid(axis="x", alpha=0.25, linewidth=0.6)
+    for side in ("top", "right", "left"):
+        ax.spines[side].set_visible(False)
+
+    # 未移动的第 1、2、4 个距离
+    for idx, value in enumerate(d.tolist()):
+        if idx == 2:
+            continue
+        color = "#2f6fed" if idx < 2 else "#6b7a8f"
+        ax.scatter(value, 0, s=95, c=color, zorder=3,
+                   edgecolors="white", linewidths=0.8)
+        ax.annotate(f"$d_{idx + 1}$ = {value:g}", (value, 0),
+                    xytext=(0, -20), textcoords="offset points",
+                    ha="center", fontsize=10, color=color)
+
+    # 第 3 个点：红色空心圈 = 初始 4，绿色实心点 = 终点 3.5
+    ax.scatter(d[2].item(), 0, s=250, facecolors="none",
+               edgecolors="#e5484d", linewidths=2.4, zorder=4)
+    ax.scatter(d2[2].item(), 0, s=130, c="#0f9d8a", zorder=5,
+               edgecolors="white", linewidths=1.0)
+
+    # 初始位置与终点位置的标注
+    ax.annotate("初始位置\n$d_3$ = 4.0", xy=(d[2].item(), 0),
+                xytext=(d[2].item(), 0.52), ha="center", va="bottom",
+                fontsize=10, color="#e5484d", fontweight="bold",
+                arrowprops=dict(arrowstyle="-", color="#e5484d",
+                                lw=1.0, shrinkA=2, shrinkB=8))
+    ax.annotate("终点位置\n$d_3$ = 3.5", xy=(d2[2].item(), 0),
+                xytext=(d2[2].item(), -0.58), ha="center", va="top",
+                fontsize=10, color="#0f9d8a", fontweight="bold",
+                arrowprops=dict(arrowstyle="-", color="#0f9d8a",
+                                lw=1.0, shrinkA=2, shrinkB=8))
+
+    # 挪动方向
+    ax.annotate("", xy=(d2[2].item(), 0.20), xytext=(d[2].item(), 0.20),
+                arrowprops=dict(arrowstyle="->", color="#7c5cff",
+                                lw=2.0, shrinkA=2, shrinkB=2))
+    ax.text((d[2].item() + d2[2].item()) / 2, 0.30, "挪动 0.5",
+            ha="center", va="bottom", fontsize=9.5, color="#7c5cff")
+
+    # τ 与 K̂ 的数值变化
+    box = (
+        "$\\tau=(d_2+d_3)/2$\n"
+        f"初始：(2 + 4) / 2 = {tau.item():.2f}\n"
+        f"终点：(2 + 3.5) / 2 = {tau2.item():.2f}\n"
+        "$\\hat K_3=\\tau-d_3$\n"
+        f"初始：3.00 - 4.00 = {scores[2].item():.2f}\n"
+        f"终点：2.75 - 3.50 = {scores2[2].item():.2f}"
+    )
+    ax.text(8.85, 0.92, box, ha="right", va="top", fontsize=8.8,
+            linespacing=1.45, bbox=dict(boxstyle="round,pad=0.5",
+                                        facecolor="#f7f9ff",
+                                        edgecolor="#cfd8ea", linewidth=0.9))
+
+    ax.set_title("例 C：第 3 个点的距离 $d_3$ 从 4 挪到 3.5（k=2）", fontsize=12)
+    fig.tight_layout()
+    path = os.path.join(viz.OUT_DIR, "step05_hand_example_move.png")
+    fig.savefig(path, dpi=170, bbox_inches="tight")
+    plt.close(fig)
+    return path
+
+
 def hand_example_c():
     viz.section("5.1 例 C：软 k-NN 门槛怎么把'是/否'变成斜坡")
     d = torch.tensor([1.0, 2.0, 4.0, 8.0])
@@ -47,6 +123,7 @@ def hand_example_c():
     print(f"\n把第 3 个点从 4 挪到 3.5：τ={tau2.item():.2f}，"
           f"第 3 项从 {scores[2].item():.2f} 变成 {scores2[2].item():.2f}")
     print("→ 分数连续地靠近 0，梯度知道'再推一点就能改变邻居关系'。")
+    print(f"示意图：{plot_hand_example_move(d, d2, tau, tau2, scores, scores2)}")
 
     # Jaccard 的两个状态
     adj = torch.tensor([1, 0, 1, 0], dtype=torch.float32)
@@ -149,7 +226,11 @@ def main():
         (gd, pos_paper, f"paper τ（NP={hist_paper[-1]:.2f}）", None),
         (gd, pos_const, f"constant 1.5（NP={hist_const[-1]:.2f}）", None),
     ]
-    print("\n对比图：", viz.plot_grid(images, "step05_np_layouts.png", ncols=3))
+    print("\n对比图：", viz.plot_grid(
+        images, "step05_np_layouts.png", ncols=3, figsize=(15.0, 5.0),
+        node_labels=[str(i) for i in range(gd.n)],
+        label_inside=True, node_size=150, label_fontsize=7.5,
+    ))
 
     viz.section("把整条梯度链串起来")
     print("X --(cdist)--> d --(排序取 τ)--> K̂ --(1 - y·K̂)--> e "
