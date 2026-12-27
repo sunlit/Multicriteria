@@ -24,6 +24,14 @@ MODULES = {
     9: "step09_compare_official",
     10: "step10_pqm_sgd2",
     11: "step11_guardrail_sgd2",
+    12: "step12_mvp_data_protocol",
+    13: "step13_soft_rank_trustworthiness",
+    14: "step14_soft_rank_continuity",
+    15: "step15_gradient_norm_schedule",
+    16: "step16_pareto_scan",
+    17: "step17_proxy_audit_safe_update",
+    18: "step18_metric_gaming_audit",
+    19: "step19_mvp_report",
 }
 
 
@@ -36,7 +44,7 @@ def main():
 
     for s in steps:
         if s not in MODULES:
-            print(f"未知步骤：{s}（可选 1-11）")
+            print(f"未知步骤：{s}（可选 1-19）")
             continue
         print(f"\n\n{'#' * 78}\n# 运行 Step {s}\n{'#' * 78}")
         module = __import__(MODULES[s])

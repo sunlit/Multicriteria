@@ -26,6 +26,22 @@ STEPS = [
      "不可微 Jaccard + Lovász 软 kNN 代理；与 PCA / MDS / Isomap / t-SNE 对比"),
     ("step11_guardrail_sgd2.py", "Step 11", "PQM 论文（指标与代理）+ (SGD)² §3.3",
      "true-neighbor recall + neighborhood hit 双 MLP 代理；guardrail 取舍与忠实度审计"),
+    ("step12_mvp_data_protocol.py", "Step 12", "B8 MVP 地基",
+     "4 个数据集、SN-Stress、真实 T/C 评估与 PCA/MDS/Isomap/t-SNE 基线"),
+    ("step13_soft_rank_trustworthiness.py", "Step 13", "B8 MVP：软秩 T 代理",
+     "软秩收敛手算、软 kNN Trustworthiness 代理、T-only 优化过程可视化"),
+    ("step14_soft_rank_continuity.py", "Step 14", "B8 MVP：软秩 C 代理 + 联合优化",
+     "Continuity 手算、软秩 C 代理、T/C/T+C 同起点对比与等权失衡诊断"),
+    ("step15_gradient_norm_schedule.py", "Step 15", "B8 MVP：梯度归一化与调度",
+     "两种代理梯度分别求导、cosine 诊断、归一化/调度对比与多种子稳健性"),
+    ("step16_pareto_scan.py", "Step 16", "B8 MVP：三目标 Pareto 扫描",
+     "SN-Stress 纳入联合目标、10 组权重扫描、Pareto 前沿与 sklearn 基线对比"),
+    ("step17_proxy_audit_safe_update.py", "Step 17", "B8 MVP：代理忠实度与 safe update",
+     "代理 loss 与真实指标的秩相关审计、检查点回滚机制与压力测试"),
+    ("step18_metric_gaming_audit.py", "Step 18", "B8 MVP：metric-gaming 审计",
+     "轨迹背离、区域打乱攻击、缩放攻击，直观展示指标虚高与实际背离"),
+    ("step19_mvp_report.py", "Step 19", "B8 MVP：汇总报告",
+     "4 数据集跨数据集验证、综合分对比、HTML 报告生成"),
 ]
 
 
@@ -43,7 +59,7 @@ def main():
     print("\n一次跑完：")
     print("  ../.venv/bin/python lab/run_all.py")
     print("\n" + "=" * 78)
-    print("十一个步骤（文件都在 src/lab/，输出图在 src/lab/out/）")
+    print("十九个步骤（文件都在 src/lab/，输出图在 src/lab/out/）")
     print("=" * 78)
     for fn, tag, sec, desc in STEPS:
         print(f"{tag} · {fn}")

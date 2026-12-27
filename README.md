@@ -21,6 +21,16 @@
 | 9 | [step09_compare_official.py](step09_compare_official.py) | 与官方 `criteria.py` 数值对拍，并运行官方 `GD2` |
 | 10 | [step10_pqm_sgd2.py](step10_pqm_sgd2.py) | 不可微 Jaccard + Lovász 软 kNN 代理；与 PCA / MDS / Isomap / t-SNE / Spectral 对比 |
 | 11 | [step11_guardrail_sgd2.py](step11_guardrail_sgd2.py) | true-neighbor recall + neighborhood hit 双 MLP 代理；guardrail 取舍与忠实度审计 |
+| 12 | [step12_mvp_data_protocol.py](step12_mvp_data_protocol.py) | B8 MVP 地基：4 个数据集、SN-Stress、真实 T/C 与 PCA/MDS/Isomap/t-SNE 基线 |
+| 13 | [step13_soft_rank_trustworthiness.py](step13_soft_rank_trustworthiness.py) | 软秩手算验证、软 kNN Trustworthiness 代理、T-only 优化过程可视化 |
+| 14 | [step14_soft_rank_continuity.py](step14_soft_rank_continuity.py) | Continuity 手算、软秩 C 代理、T/C/T+C 同起点对比与等权失衡量纲诊断 |
+| 15 | [step15_gradient_norm_schedule.py](step15_gradient_norm_schedule.py) | 分别求两个代理梯度、cosine 诊断、梯度归一化/权重调度与三种子稳健性 |
+| 16 | [step16_pareto_scan.py](step16_pareto_scan.py) | SN-Stress 纳入联合目标、10 组权重 Pareto 扫描、支配全部 sklearn 基线 |
+| 17 | [step17_proxy_audit_safe_update.py](step17_proxy_audit_safe_update.py) | 代理忠实度审计（Spearman 秩相关）、safe update 检查点回滚与压力测试 |
+| 18 | [step18_metric_gaming_audit.py](step18_metric_gaming_audit.py) | 轨迹背离、区域打乱攻击（C 虚高）、缩放攻击（三指标免疫） |
+| 19 | [step19_mvp_report.py](step19_mvp_report.py) | 4 数据集跨数据集验证、综合分 3/4 胜出、生成 HTML 汇总报告 |
+
+Step 12 起进入 B8 MVP 主线：先建立数据、指标和基线口径，再逐步加入软秩 T/C 代理、联合权重调度、Pareto、代理忠实度审计和轻量抗欺骗检验。
 
 Step 3 中额外包含 **IL + ANR + VR** 三项联合实验，权重依次为 `[1, 0.5, 0.5]`；五项联合实验仍保留论文默认权重。
 
@@ -34,6 +44,7 @@ Step 10–11 在同一份 120 点、20 维三簇合成数据上运行，并用�
 - Step 2：[HTML](notes/02_sgd_unbiased.html) · [PDF](notes/02_sgd_unbiased.pdf)
 - Step 3：[HTML](notes/03_multi_criteria.html) · [PDF](notes/03_multi_criteria.pdf)
 - Step 10–11：[对比与选型](notes/10_11_comparison.md)
+- Step 12 起：[B8 MVP 导读](notes/12_mvp_guide.md)
 
 HTML 公式使用 MathJax 渲染，需要联网加载公式组件；PDF 可离线阅读。讲义包含公式定义、逐点手算、代码对应和实验结果解读。
 

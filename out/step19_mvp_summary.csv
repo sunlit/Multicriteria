@@ -1,0 +1,29 @@
+dataset,method,type,T,C,S,dominated,is_best_joint,is_best_baseline
+Swiss Roll,PCA,baseline,0.868436,0.988887,0.235494,False,False,False
+Swiss Roll,MDS,baseline,0.894044,0.987313,0.217183,False,False,False
+Swiss Roll,Isomap,baseline,0.988659,0.995483,0.404291,False,False,False
+Swiss Roll,t-SNE,baseline,0.998499,0.983040,0.330184,False,False,False
+Swiss Roll,T+C,joint,0.921890,0.911048,0.517882,True,False,False
+Swiss Roll,S+T+C,joint,0.943625,0.987630,0.231298,False,True,False
+Swiss Roll,2S+T+C,joint,0.921159,0.987428,0.228412,False,False,False
+S-Curve,PCA,baseline,0.873102,0.990798,0.258175,False,False,False
+S-Curve,MDS,baseline,0.953498,0.988296,0.227712,False,False,False
+S-Curve,Isomap,baseline,0.998637,0.998660,0.378286,False,False,False
+S-Curve,t-SNE,baseline,0.999087,0.997713,0.403354,False,False,False
+S-Curve,T+C,joint,0.930316,0.901204,0.499797,True,False,False
+S-Curve,S+T+C,joint,0.918590,0.990638,0.235143,False,True,False
+S-Curve,2S+T+C,joint,0.898321,0.985660,0.235622,True,False,False
+Iris,PCA,baseline,0.977958,0.990632,0.059669,True,False,False
+Iris,MDS,baseline,0.981061,0.990959,0.051183,False,False,False
+Iris,Isomap,baseline,0.969061,0.984872,0.262570,True,False,False
+Iris,t-SNE,baseline,0.986577,0.987197,0.341319,True,False,False
+Iris,T+C,joint,0.988788,0.994761,0.263024,False,False,False
+Iris,S+T+C,joint,0.985046,0.993621,0.054032,False,True,False
+Iris,2S+T+C,joint,0.981056,0.991167,0.051109,False,False,False
+Digits-600,PCA,baseline,0.813931,0.932137,0.375603,True,False,False
+Digits-600,MDS,baseline,0.882591,0.940553,0.301125,False,False,False
+Digits-600,Isomap,baseline,0.870215,0.966360,0.400660,False,False,False
+Digits-600,t-SNE,baseline,0.973418,0.976557,0.432465,False,False,False
+Digits-600,T+C,joint,0.850589,0.861029,0.494098,True,False,False
+Digits-600,S+T+C,joint,0.906986,0.945528,0.316852,False,True,False
+Digits-600,2S+T+C,joint,0.880995,0.933694,0.305730,True,False,False
